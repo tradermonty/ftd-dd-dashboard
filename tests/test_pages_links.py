@@ -14,7 +14,7 @@ REPO = "https://github.com/tradermonty/claude-trading-skills"
 
 
 @pytest.mark.parametrize("lang", ["en", "ja"])
-@pytest.mark.parametrize("page", ["index.html", "history.html"])
+@pytest.mark.parametrize("page", ["index.html", "history.html", "guide.html"])
 def test_page_links_to_both_skill_pages_and_the_repository(lang, page):
     html = (SITE / lang / page).read_text(encoding="utf-8")
     hrefs = set(re.findall(r'href="([^"]+)"', html))
@@ -23,3 +23,21 @@ def test_page_links_to_both_skill_pages_and_the_repository(lang, page):
     assert REPO in hrefs
     other = "ja" if lang == "en" else "en"
     assert not any(f"claude-trading-skills/{other}/" in h for h in hrefs), (lang, page)
+
+
+@pytest.mark.parametrize("lang", ["en", "ja"])
+def test_every_page_links_the_guide_and_the_guide_links_back(lang):
+    for page in ("index.html", "history.html"):
+        assert 'href="guide.html"' in (SITE / lang / page).read_text(encoding="utf-8")
+    guide = (SITE / lang / "guide.html").read_text(encoding="utf-8")
+    assert 'href="index.html"' in guide and 'href="history.html"' in guide
+    other = "ja" if lang == "en" else "en"
+    assert f'href="../{other}/guide.html"' in guide
+
+
+def test_guide_failure_counts_are_stated_the_same_in_both_languages():
+    # 2000 to Sept 2026, FTDs with a complete 60-session window (ftd_events.csv, 2026-11-27 run)
+    for lang in ("en", "ja"):
+        g = (SITE / lang / "guide.html").read_text(encoding="utf-8")
+        for n in ("28", "62", "50", "93"):
+            assert n in g, (lang, n)

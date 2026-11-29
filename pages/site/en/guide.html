@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to use FTDs and DDs | FTD &amp; DD Dashboard</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f5f7; --surface:#ffffff; --surface-2:#f0f2f5; --line:#e3e6ea;
+  --text:#191919; --text-2:#5f6670; --text-3:#8a9099;
+  --good:#0aac23; --good-bg:#e5f6e8; --warn:#fbb315; --warn-bg:#fff4d6;
+  --crit:#dc3c3d; --crit-bg:#fbe3e3; --accent:#257de0; --muted:#c5ccd6;
+  --radius:16px; --shadow:0 1px 2px #0000000d,0 4px 16px #0000000a;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#111214; --surface:#1b1c1f; --surface-2:#24262a; --line:#2f3237;
+  --text:#efefef; --text-2:#a6abb3; --text-3:#7c828b;
+  --good-bg:#0aac2326; --warn-bg:#fbb31526; --crit-bg:#dc3c3d2e;
+  --accent:#338ced; --muted:#3a3f46; --shadow:none;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Segoe UI",sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:0 12px 32px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 4px 4px}
+header a.back{font-size:14px;font-weight:700;color:var(--accent);text-decoration:none}
+.lang{font-size:12px;font-weight:800;color:var(--accent);text-decoration:none;border:1.5px solid var(--accent);border-radius:99px;padding:1px 9px}
+h1{font-size:24px;margin:10px 4px 4px}
+.hero{font-size:19px;font-weight:800;line-height:1.45;margin:4px 4px 8px}
+.card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:12px 0}
+.card h2{display:flex;align-items:center;font-size:17px;line-height:1.4;margin:0 0 8px}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:800;margin-right:8px;flex:none}
+p{margin:6px 0}
+.note{font-size:13px;color:var(--text-2)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:inherit}
+.state{border-radius:12px;padding:10px 12px;margin:0}
+.state b{display:block;font-size:15px}
+.state span{font-size:13.5px}
+.up{background:var(--good-bg)} .up b{color:var(--good)}
+.pr{background:var(--warn-bg)} .pr b{color:#9a6a00}
+.co{background:var(--crit-bg)} .co b{color:var(--crit)}
+@media (prefers-color-scheme:dark){.pr b{color:var(--warn)}}
+.arrow{font-size:12.5px;color:var(--text-2);padding:4px 0 4px 18px;position:relative}
+.arrow::before{content:"↓";position:absolute;left:4px;font-weight:800;color:var(--text-3)}
+ol.steps{margin:6px 0 0;padding-left:20px}
+ol.steps li{margin:6px 0}
+.dont{border-left:4px solid var(--crit);padding:2px 0 2px 10px}
+.links a{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
+.links a:first-of-type{border-top:0}
+.links a::after{content:"›";color:var(--text-3);font-size:20px}
+.links small{display:block;font-weight:500;color:var(--text-2);font-size:12px}
+footer{font-size:12px;color:var(--text-3);padding:8px 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="back" href="index.html">← Today</a><a class="lang" href="../ja/guide.html" hreflang="ja" lang="ja">日本語</a></header>
+<h1>How to use FTDs and DDs</h1>
+<p class="hero">Follow-through days and distribution days are not buy and sell signals. They tell you when to press and when to protect.</p>
+
+<section class="card">
+  <h2><span class="num">1</span>The market is in one of three states</h2>
+  <div class="state up"><b>Confirmed uptrend</b><span>Press: buy strong stocks.</span></div>
+  <div class="arrow">DDs pile up, or the index closes below its 50-day line</div>
+  <div class="state pr"><b>Uptrend under pressure</b><span>Stop new buying. Tighten your defense.</span></div>
+  <div class="arrow">The rally low breaks, DDs keep coming, or a 10% drop from the high</div>
+  <div class="state co"><b>Market in correction</b><span>Hold more cash. Build a watch list of strong stocks.</span></div>
+  <div class="arrow">An FTD, or a close above the old high</div>
+  <div class="state up"><b>Back to confirmed uptrend</b><span>Start pressing again, a little at a time.</span></div>
+  <p class="note">This is the IBD way of reading the market. The site shows each day's state as the skills judge it.</p>
+</section>
+
+<section class="card">
+  <h2><span class="num">2</span>After an FTD, buy strong stocks a little at a time</h2>
+  <svg viewBox="0 0 360 170" role="img" aria-label="The index rebounds from a low, an FTD comes on day 4 or later, and a strong stock then breaks out of a base">
+    <polyline points="10,30 40,45 70,70 95,100 115,125 130,135" fill="none" stroke="var(--muted)" stroke-width="3"/>
+    <polyline points="130,135 145,128 158,124 170,120 186,104 215,92 245,78 280,64 320,48 350,36" fill="none" stroke="var(--accent)" stroke-width="3"/>
+    <circle cx="130" cy="135" r="5" fill="var(--crit)"/>
+    <text x="104" y="158" font-size="12" fill="var(--text-2)">Low</text>
+    <circle cx="145" cy="128" r="4" fill="var(--text-3)"/>
+    <text x="150" y="146" font-size="12" fill="var(--text-2)">Rally day 1</text>
+    <path d="M186 92 l4 9 10 1 -8 6 3 10 -9 -6 -9 6 3 -10 -8 -6 10 -1z" fill="var(--good)"/>
+    <text x="205" y="126" font-size="12" font-weight="700" fill="var(--good)">FTD (day 4+)</text>
+    <rect x="232" y="60" width="66" height="26" rx="4" fill="none" stroke="var(--text-3)" stroke-dasharray="4 3"/>
+    <text x="236" y="54" font-size="11" fill="var(--text-2)">Sideways base</text>
+    <text x="355" y="22" font-size="12" font-weight="700" fill="var(--accent)" text-anchor="end">Buy the breakout</text>
+  </svg>
+  <ol class="steps">
+    <li>Pick in advance the stocks that held near their highs through the correction.</li>
+    <li>After the FTD, when one of them breaks out of a sideways base, buy a small position.</li>
+    <li>Add if it works. Sell if it falls 7–8% below your buy price.</li>
+  </ol>
+  <p class="note">An FTD does not promise a bottom. On this site's judgment, of the FTDs from 2000 to September 2026, 28 of 62 on the S&amp;P 500 and 50 of 93 on the Nasdaq failed within 60 trading days: about half. So don't buy all at once; let your stocks tell you whether the rally is real.</p>
+</section>
+
+<section class="card">
+  <h2><span class="num">3</span>When DDs pile up, protect</h2>
+  <p>A DD is a trace of big investors selling. When 5 or 6 build up within 25 trading days:</p>
+  <ol class="steps">
+    <li>Stop new buying.</li>
+    <li>Raise your stops.</li>
+    <li>Take some profits on your winners.</li>
+  </ol>
+  <p class="note">Growth stocks fall much harder than the index. When the index drops 30%, they can drop 50–80%. That is why the defense matters so much.</p>
+</section>
+
+<section class="card">
+  <h2><span class="num">4</span>What they are not for</h2>
+  <p class="dont">Buying the whole index on an FTD and selling it all on DDs is not the IBD way. The profits come from picking strong stocks and cutting losses small. FTDs and DDs tell you when to press and when to protect while you do that.</p>
+</section>
+
+<section class="card links">
+  <a href="index.html">See today's state</a>
+  <a href="history.html">Look back (since 2000)</a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/en/skills/ftd-detector/"><span>FTD Detector<small>How this site reads FTDs</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/en/skills/ibd-distribution-day-monitor/"><span>DD Monitor<small>How this site reads DDs</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/en/skills/canslim-screener/"><span>CANSLIM Screener<small>Find strong stocks</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/en/skills/vcp-screener/"><span>VCP Screener<small>Find sideways bases</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/en/skills/exposure-coach/"><span>Exposure Coach<small>Equity exposure guide</small></span></a>
+  <a href="https://github.com/tradermonty/claude-trading-skills">claude-trading-skills (GitHub)</a>
+</section>
+
+<footer>Not affiliated with IBD. States are read automatically using the definitions in the open-source skills. For education only, not a recommendation to buy or sell.</footer>
+</div>
+</body>
+</html>

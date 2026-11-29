@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FTD と DD の使い方 | FTD・DD ダッシュボード</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f5f7; --surface:#ffffff; --surface-2:#f0f2f5; --line:#e3e6ea;
+  --text:#191919; --text-2:#5f6670; --text-3:#8a9099;
+  --good:#0aac23; --good-bg:#e5f6e8; --warn:#fbb315; --warn-bg:#fff4d6;
+  --crit:#dc3c3d; --crit-bg:#fbe3e3; --accent:#257de0; --muted:#c5ccd6;
+  --radius:16px; --shadow:0 1px 2px #0000000d,0 4px 16px #0000000a;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#111214; --surface:#1b1c1f; --surface-2:#24262a; --line:#2f3237;
+  --text:#efefef; --text-2:#a6abb3; --text-3:#7c828b;
+  --good-bg:#0aac2326; --warn-bg:#fbb31526; --crit-bg:#dc3c3d2e;
+  --accent:#338ced; --muted:#3a3f46; --shadow:none;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Segoe UI",sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:0 12px 32px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 4px 4px}
+header a.back{font-size:14px;font-weight:700;color:var(--accent);text-decoration:none}
+.lang{font-size:12px;font-weight:800;color:var(--accent);text-decoration:none;border:1.5px solid var(--accent);border-radius:99px;padding:1px 9px}
+h1{font-size:24px;margin:10px 4px 4px}
+.hero{font-size:19px;font-weight:800;line-height:1.45;margin:4px 4px 8px}
+.card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:12px 0}
+.card h2{display:flex;align-items:center;font-size:17px;line-height:1.4;margin:0 0 8px}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:800;margin-right:8px;flex:none}
+p{margin:6px 0}
+.note{font-size:13px;color:var(--text-2)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:inherit}
+.state{border-radius:12px;padding:10px 12px;margin:0}
+.state b{display:block;font-size:15px}
+.state span{font-size:13.5px}
+.up{background:var(--good-bg)} .up b{color:var(--good)}
+.pr{background:var(--warn-bg)} .pr b{color:#9a6a00}
+.co{background:var(--crit-bg)} .co b{color:var(--crit)}
+@media (prefers-color-scheme:dark){.pr b{color:var(--warn)}}
+.arrow{font-size:12.5px;color:var(--text-2);padding:4px 0 4px 18px;position:relative}
+.arrow::before{content:"↓";position:absolute;left:4px;font-weight:800;color:var(--text-3)}
+ol.steps{margin:6px 0 0;padding-left:20px}
+ol.steps li{margin:6px 0}
+.dont{border-left:4px solid var(--crit);padding:2px 0 2px 10px}
+.links a{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
+.links a:first-of-type{border-top:0}
+.links a::after{content:"›";color:var(--text-3);font-size:20px}
+.links small{display:block;font-weight:500;color:var(--text-2);font-size:12px}
+footer{font-size:12px;color:var(--text-3);padding:8px 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="back" href="index.html">← いまの状況</a><a class="lang" href="../en/guide.html" hreflang="en" lang="en">EN</a></header>
+<h1>FTD と DD の使い方</h1>
+<p class="hero">FTD と DD は、売り買いの合図ではありません。今は攻めるときか、守るときかを決める信号です。</p>
+
+<section class="card">
+  <h2><span class="num">1</span>相場には 3 つの状態がある</h2>
+  <div class="state up"><b>上昇トレンド確認</b><span>攻める。強い銘柄を買う。</span></div>
+  <div class="arrow">DD がたまる、50 日線を割る</div>
+  <div class="state pr"><b>上昇トレンドに圧力</b><span>新しく買うのをやめる。守りを固める。</span></div>
+  <div class="arrow">反発の安値を割る、DD がさらに増える、高値から 10% 下げる</div>
+  <div class="state co"><b>調整局面</b><span>現金を多めに。次に買う強い銘柄を探しておく。</span></div>
+  <div class="arrow">FTD が出るか、前の高値を超える</div>
+  <div class="state up"><b>上昇トレンド確認にもどる</b><span>また少しずつ攻め始める。</span></div>
+  <p class="note">IBD の流れの考え方です。このサイトは、スキルの判定でこの状態を毎日出しています。</p>
+</section>
+
+<section class="card">
+  <h2><span class="num">2</span>FTD が出たら、強い銘柄を少しずつ</h2>
+  <svg viewBox="0 0 360 170" role="img" aria-label="底から反発し、4 日目以降に FTD が出て、その後に強い銘柄が土台を抜ける図">
+    <polyline points="10,30 40,45 70,70 95,100 115,125 130,135" fill="none" stroke="var(--muted)" stroke-width="3"/>
+    <polyline points="130,135 145,128 158,124 170,120 186,104 215,92 245,78 280,64 320,48 350,36" fill="none" stroke="var(--accent)" stroke-width="3"/>
+    <circle cx="130" cy="135" r="5" fill="var(--crit)"/>
+    <text x="104" y="158" font-size="12" fill="var(--text-2)">安値</text>
+    <circle cx="145" cy="128" r="4" fill="var(--text-3)"/>
+    <text x="150" y="146" font-size="12" fill="var(--text-2)">反発 1 日目</text>
+    <path d="M186 92 l4 9 10 1 -8 6 3 10 -9 -6 -9 6 3 -10 -8 -6 10 -1z" fill="var(--good)"/>
+    <text x="205" y="126" font-size="12" font-weight="700" fill="var(--good)">FTD（4 日目以降）</text>
+    <rect x="232" y="60" width="66" height="26" rx="4" fill="none" stroke="var(--text-3)" stroke-dasharray="4 3"/>
+    <text x="236" y="54" font-size="11" fill="var(--text-2)">横ばいの土台</text>
+    <text x="355" y="22" font-size="12" font-weight="700" fill="var(--accent)" text-anchor="end">上に抜けたら買う</text>
+  </svg>
+  <ol class="steps">
+    <li>調整の間も高値の近くで持ちこたえた銘柄を、前もって選んでおく。</li>
+    <li>FTD のあと、その銘柄が横ばいの土台を上に抜けたら、少しだけ買う。</li>
+    <li>うまく上がったら買い増す。買値から 7〜8% 下がったら売る。</li>
+  </ol>
+  <p class="note">FTD は底の保証ではありません。このサイトの判定では、2000 年から 2026 年 9 月までの FTD のうち、60 取引日以内に失敗したのは S&amp;P 500 で 62 回中 28 回、ナスダックで 93 回中 50 回、ほぼ半分でした。だから一度に買い込まず、持ち株の値動きで相場を確かめます。</p>
+</section>
+
+<section class="card">
+  <h2><span class="num">3</span>DD が増えたら、守りに入る</h2>
+  <p>DD は、大口の投資家が売っている跡です。25 取引日のうちに 5 回、6 回とたまってきたら、次のように動きます。</p>
+  <ol class="steps">
+    <li>新しく買うのをやめる。</li>
+    <li>損切りの位置を引き上げる。</li>
+    <li>利益の出ている銘柄を、一部売る。</li>
+  </ol>
+  <p class="note">個別の成長株は、指数よりずっと大きく下げます。指数が 30% 下げる相場で、50〜80% 下げることもあります。守りの効き目が大きいのはこのためです。</p>
+</section>
+
+<section class="card">
+  <h2><span class="num">4</span>こういう使い方ではありません</h2>
+  <p class="dont">FTD で指数を全部買い、DD で全部売る。指数そのものを出し入れする使い方は、IBD の考え方ではありません。利益の源は、強い銘柄を選ぶことと、損を小さく切ることです。FTD と DD は、そのための攻めどき・守りどきを教えてくれます。</p>
+</section>
+
+<section class="card links">
+  <a href="index.html">今日の状態を見る</a>
+  <a href="history.html">過去にさかのぼる（2000 年から）</a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/ftd-detector/"><span>FTD Detector<small>このサイトの FTD の判定</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/ibd-distribution-day-monitor/"><span>DD Monitor<small>このサイトの DD の判定</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/canslim-screener/"><span>CANSLIM Screener<small>強い銘柄を選ぶ</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/vcp-screener/"><span>VCP Screener<small>横ばいの土台を見つける</small></span></a>
+  <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/exposure-coach/"><span>Exposure Coach<small>株式の比率の目安</small></span></a>
+  <a href="https://github.com/tradermonty/claude-trading-skills">claude-trading-skills（GitHub）</a>
+</section>
+
+<footer>IBD 公式ではなく、オープンソースのスキルの定義による自動判定です。教育用の説明で、売買をすすめるものではありません。</footer>
+</div>
+</body>
+</html>
