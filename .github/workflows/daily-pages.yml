@@ -8,6 +8,11 @@ on:
     # 23:30 UTC = 18:30 EST (winter) / 19:30 EDT (summer), after the US close, Mon-Fri
     - cron: "30 23 * * 1-5"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and check only; do not push to gh-pages"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -19,7 +24,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60  # raised for the 500-bar replay (2026-11-29)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -38,6 +43,7 @@ jobs:
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
           PAGES_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PLAYWRIGHT_PYTHON: ${{ github.workspace }}/.venv/bin/python
+          PAGES_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
         run: ./scripts/publish_pages.sh
 
       - name: Show logs

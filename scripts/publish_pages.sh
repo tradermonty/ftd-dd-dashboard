@@ -44,6 +44,10 @@ run() {
     cp "$OUT/mock_data.js" "$OUT/history_data.js" "$WT"/
     touch "$WT/.nojekyll"
     "$PWPY" pages/check.py "$WT" "$AS_OF" || { echo "page check failed; not pushed"; return 1; }
+    if [ "${PAGES_DRY_RUN:-0}" = "1" ]; then
+        echo "dry run: built and checked, not pushed"
+        return 0
+    fi
 
     git -C "$WT" add -A
     if git -C "$WT" diff --cached --quiet; then
