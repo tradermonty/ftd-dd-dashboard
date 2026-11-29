@@ -16,6 +16,7 @@ import pytest
 
 from engine import fetch
 from research import contamination, freeze, overlay, recheck, selection
+from tests.conftest import vendored_ref
 from tests.test_site import built, read, real_run  # noqa: F401  (fixtures)
 from webgen import facts, i18n, layout, pages, validate
 
@@ -187,9 +188,9 @@ def test_chapter_data_page_and_home_bullet(built):  # noqa: F811
                 assert pages.pct(x, d_d) in bullets[0], (idx, x)
             assert f"{(de['max_dd'] - limit) * 100:.{d_d}f}" in bullets[0]
             below = de["cagr"] < de["bh_cagr"]
-            assert (c.than(de["cagr"], de["bh_cagr"], d=d_d) in bullets[0]) and (
-                below == (idx == "^IXIC")
-            )
+            # pinned real data: with the 58108806 skills both picks trail buy and hold in the
+            # design period (^GSPC 2.23% vs 2.35%; ^IXIC 0.73% vs 0.92%); before, only ^IXIC did
+            assert (c.than(de["cagr"], de["bh_cagr"], d=d_d) in bullets[0]) and below
         assert kf["ov"]["after"] in bullets[0]
         # the caveat about the seen test period is in the bullet itself
         caveat = {
@@ -229,19 +230,25 @@ def test_unknown_tie_rule_is_rejected():
 
 def test_selected_json_lists_the_affected_picks_computed_by_rerunning_the_old_rule(built):  # noqa: F811
     sel = selected_json(built)
+    # pinned real data at the 58108806 skills (before: A ^GSPC ftd_c10_g2_v1 -> ftd_c3_g2_v1)
     assert sel["tie_break_affected_picks"] == [
-        {"evaluation": "A", "index": "^GSPC", "before": "ftd_c10_g2_v1", "after": "ftd_c3_g2_v1"}
+        {
+            "evaluation": "A",
+            "index": "^IXIC",
+            "before": "ftd_c10_g1.25_v1",
+            "after": "ftd_c3_g1.25_v1",
+        }
     ]
     got = recheck.recompute_picks(built)  # selectors re-run on the run's own design rows
     assert got["affected"] == sel["tie_break_affected_picks"]
-    assert got["old"]["A"]["^GSPC"]["selected"] == "ftd_c10_g2_v1"
-    assert got["new"]["A"]["^GSPC"]["selected"] == sel["evaluations"]["A"]["^GSPC"]["selected"]
+    assert got["old"]["A"]["^IXIC"]["selected"] == "ftd_c10_g1.25_v1"
+    assert got["new"]["A"]["^IXIC"]["selected"] == sel["evaluations"]["A"]["^IXIC"]["selected"]
 
 
 def test_tie_comparison_has_both_picks_test_results_and_the_tally_is_computed(built):  # noqa: F811
     sel = selected_json(built)
     (cmp,) = sel["tie_break_comparison"]
-    assert cmp["before"]["id"] == "ftd_c10_g2_v1" and cmp["after"]["id"] == "ftd_c3_g2_v1"
+    assert cmp["before"]["id"] == "ftd_c10_g1.25_v1" and cmp["after"]["id"] == "ftd_c3_g1.25_v1"
     for which in ("before", "after"):
         assert cmp[which]["test"]["n_trades"] > 0
     f = facts.load_facts(built)
@@ -249,7 +256,7 @@ def test_tie_comparison_has_both_picks_test_results_and_the_tally_is_computed(bu
     assert tally["new"]["n"] == len([r for r in facts.selected_beats_baseline(f) if not r["same"]])
     for lang in layout.LANGS:
         plain = " ".join(text_of(built, f"{lang}/research.html").split())
-        for key in ("ftd_c10_g2_v1", "ftd_c3_g2_v1"):
+        for key in ("ftd_c10_g1.25_v1", "ftd_c3_g1.25_v1"):
             assert key in plain
         for which in ("before", "after"):
             t = cmp[which]["test"]
@@ -368,14 +375,15 @@ def test_design_period_sentences_are_generated_per_index(built, lang):  # noqa: 
             assert c.t("research.ov_design_worse", idx=c.name(idx)) in sentences
         narrow = c.t("research.ov_design_narrow") in sentences
         assert narrow == (margin < pages.NARROW_MARGIN_POINTS)
-    # the real data: the picked ^IXIC variant has a lower design CAGR than buy & hold
-    assert worse == ["^IXIC"]
+    # the real data (58108806 skills): both picked variants have a lower design CAGR than
+    # buy & hold; before the update only ^IXIC did
+    assert worse == ["^GSPC", "^IXIC"]
     gspc = ov["indices"]["^GSPC"]
     m = (
         gspc["design"]["selected"][main]["max_dd"]
         - (gspc["design"]["baseline"][main]["max_dd"] - ov["max_dd_tolerance"])
     ) * 100
-    assert 0.05 < m < 0.12  # about 0.08 points
+    assert 2.0 < m < 2.3  # about 2.16 points (0.08 before the 58108806 update)
 
 
 # ---------------------------------------------------------------- item 4: the gate
@@ -646,8 +654,12 @@ def test_gate_fails_when_overlay_selected_json_numbers_are_tampered(copy_run, fe
 
 
 def test_recorded_contamination_figures_equal_the_data(built):  # noqa: F811
-    assert contamination.verify(built / "data" / "daily_status.csv") == []
-    bad = dict(contamination.CONTAMINATION_R["figures"]["dd_day_share"])
+    ref = vendored_ref()
+    assert contamination.verify(built / "data" / "daily_status.csv", ref) == []
+    # the figures as seen (vendor_ref) no longer match the 58108806 judgment
+    if ref != contamination.CONTAMINATION_R["vendor_ref"]:
+        assert contamination.verify(built / "data" / "daily_status.csv") != []
+    bad = dict(contamination.figures_for(ref)["dd_day_share"])
     assert (
         abs(
             contamination.recompute(built / "data" / "daily_status.csv")["dd_day_share"]["^GSPC"]

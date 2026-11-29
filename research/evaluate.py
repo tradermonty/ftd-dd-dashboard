@@ -4,7 +4,8 @@ Every function takes an explicit [start, end] window and slices the bars to <= e
 nothing after `end` can influence the result (design evaluation cannot see test bars).
 
 A. FTD as a trade: buy at the close of `detected_on`; sell at the first close below the FTD
-   day's low (same test as post_ftd_monitor.check_ftd_invalidation: close < ftd_low), else at
+   day's low (close < ftd_low, the skill's FTD warning; the pre-registered exit kept when the
+   skill moved FTD failure to an intraday low below the rally low), else at
    the close HORIZON sessions after entry. The 60-session window must fit inside the period;
    otherwise the trade is dropped (counted). Trades for which a close between ftd_date and
    detected_on is already below the FTD low are skipped (FTD invalidated at detection).

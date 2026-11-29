@@ -7,7 +7,11 @@ window are rebuilt as vendored `DDRecord`s and handed to the VENDORED `enrich_re
 identical to those of the vendored `detect_distribution_days` (tested).
 
 Volume rules (a DD at position j needs a valid close/volume pair at j and j-1 as in vendor):
-  prev_day: volume[j] > volume[j-1]                 (vendor rule)
+  prev_day: volume[j] > volume[r]                   (vendor rule)
+            r is the skill's volume reference: j-1, or around an early close the last
+            full-length session before j (_market_calendar.previous_full_session_index,
+            #892). Like the skill, a DD whose reference lies outside the 85-bar window
+            is not counted in that window.
   avg50:    volume[j] > mean(positive volume[j-50..j-1]); not flagged with < 50 prior bars
   both:     both conditions
 
@@ -50,6 +54,8 @@ def detection_protos(
     if volume_rule not in variants.VOLUME_RULES:
         raise ValueError(f"unknown volume rule {volume_rule!r}")
     n = len(chrono)
+    cal = loader.market_calendar()
+    dates = [b["date"] for b in chrono]
     protos: list[dict | None] = [None] * n
     for j in range(1, n):
         today, yest = chrono[j], chrono[j - 1]
@@ -60,7 +66,12 @@ def detection_protos(
         pct = today["close"] / yest["close"] - 1
         if not pct <= min_decline_pct + EPSILON:
             continue
-        vol_prev = today["volume"] > yest["volume"]
+        r, basis = cal.previous_full_session_index("XNYS", dates, j, order="chronological")
+        if r is None or not _positive(chrono[r]["volume"]):
+            continue
+        ref = chrono[r]
+        full = basis == "previous_full_session"
+        vol_prev = today["volume"] > ref["volume"]
         vol_avg = False
         if volume_rule != "prev_day" and j >= 50:
             prior = [b["volume"] for b in chrono[j - 50 : j] if _positive(b["volume"])]
@@ -72,8 +83,11 @@ def detection_protos(
                 "close": today["close"],
                 "pct_change": pct,
                 "volume": today["volume"],
-                "prev_volume": yest["volume"],
-                "volume_change_pct": today["volume"] / yest["volume"] - 1,
+                "prev_volume": ref["volume"],
+                "volume_change_pct": today["volume"] / ref["volume"] - 1,
+                "volume_reference": basis if full else None,
+                "volume_reference_date": ref["date"] if full else None,
+                "_ref": r,
             }
     return protos
 
@@ -85,10 +99,11 @@ def records_at(protos: list[dict | None], t: int):
     out = []
     for j in range(t, lo, -1):  # j = lo is never "today" (no yesterday in window)
         p = protos[j]
-        if p is None:
+        if p is None or p["_ref"] < lo:  # the skill finds no volume reference
             continue
         age = t - j
-        out.append(models.DDRecord(dd_index=age, age_sessions=age, **p))
+        fields = {k: v for k, v in p.items() if k != "_ref"}
+        out.append(models.DDRecord(dd_index=age, age_sessions=age, **fields))
     return out
 
 

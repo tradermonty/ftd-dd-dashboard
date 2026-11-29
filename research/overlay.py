@@ -12,7 +12,8 @@ out-of-sample test. Sessions after FORWARD_AFTER form an untouched forward holdo
     k in {3, 4, 5}: go back to 100% when k Distribution Days have been counted strictly after
         the FTD day (only DDs known by the close of day t count at day t),
     use_invalidation in {yes, no}: also go back to 100% at the first close below the low of
-        the FTD day (same test as vendored post_ftd_monitor.check_ftd_invalidation),
+        the FTD day (the skill's FTD warning; since the 58108806 skills an FTD fails only
+        on an intraday low below the rally low, which this pre-registered rule keeps out),
     leverage in {1.25, 1.5}.
   Baseline: buy & hold at 100% (id "buy_hold").
   Selection criterion (per index, design period 2000-01-03..2014-12-31 only, main cost model
@@ -405,8 +406,9 @@ def dff_staleness(path: Path, dates: Sequence[str], now: datetime | None = None)
     return out
 
 
-def _write_dff(path: Path, text: str, dates: Sequence[str] | None = None,
-               keep_if_short: bool = False) -> bool:
+def _write_dff(
+    path: Path, text: str, dates: Sequence[str] | None = None, keep_if_short: bool = False
+) -> bool:
     """Write a FRED download over `path`; return False when it was not used.
 
     With `dates`, the download is checked before it replaces anything: when it does not cover
@@ -460,8 +462,9 @@ def load_or_fetch_dff(
         else:
             try:
                 # only an insufficient cache may be replaced by a download that is still short
-                _write_dff(path, (fetch or _http_text)(FRED_URL), dates,
-                           keep_if_short=not st["hard"])
+                _write_dff(
+                    path, (fetch or _http_text)(FRED_URL), dates, keep_if_short=not st["hard"]
+                )
             except (OSError, ValueError) as exc:
                 if st["hard"]:
                     raise StaleRateData(

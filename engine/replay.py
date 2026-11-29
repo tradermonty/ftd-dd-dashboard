@@ -1,10 +1,12 @@
 """Day-by-day replay of the FTD and Distribution Day rules (spec §3.2).
 
 For each XNYS session t, only bars <= t are used:
-  FTD: last 80 bars ending at t (newest first) -> rally_tracker.get_market_state(sp500, nasdaq)
-       then post_ftd_monitor.assess_post_ftd_health(state, sp500_chrono_80, nasdaq_chrono_80)
+  FTD: last 500 bars ending at t (newest first; ftd_detector.FETCH_SESSIONS) ->
+       rally_tracker.get_market_state(sp500, nasdaq), which replays the whole window,
+       then post_ftd_monitor.assess_post_ftd_health(state, sp500_chrono, nasdaq_chrono)
        (same order as skills/ftd-detector/scripts/ftd_detector.py).
-  DD:  last 85 bars ending at t (newest first) per index -> dd_glue.analyze.
+  DD:  last 85 bars ending at t (newest first) per index -> dd_glue.analyze, i.e.
+       production ibd_monitor.analyze_index (lookback_days 80 + 5, as ibd_monitor.main).
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from types import ModuleType
 
 from engine import dd_glue, loader
 
-FTD_WINDOW = 80
+FTD_WINDOW = 500
 DD_WINDOW = 85
 SP500 = "^GSPC"
 NASDAQ = "^IXIC"
@@ -39,6 +41,7 @@ COLUMNS = [
     "combined_state",
     "risk_level",
     "market_below_ma",
+    "market_status",
 ]
 
 
@@ -58,6 +61,13 @@ def ftd_market_state(
     return mods.post_ftd_monitor.assess_post_ftd_health(state, sp_chrono, nq_chrono)
 
 
+def rally_low(idx_state: dict):
+    """The frozen rally reference low an FTD failure is judged against (None without FTD)."""
+    if not idx_state.get("ftd"):
+        return None
+    return (idx_state.get("rally_attempt") or {}).get("reference_low")
+
+
 def dd_state(chrono: list[dict], i: int, rule=None, thresholds=None) -> dd_glue.DDDay:
     lo = max(0, i - DD_WINDOW + 1)
     return dd_glue.analyze(chrono[lo : i + 1][::-1], rule, thresholds)
@@ -67,6 +77,23 @@ def _ratio(cur, prev):
     if cur is None or not prev:
         return None
     return cur / prev - 1
+
+
+def require_full_window(
+    histories: dict[str, list[dict]], start: str = DEFAULT_START, need: int = FTD_WINDOW
+) -> None:
+    """Raise unless every session from `start` on has `need` bars ending on it.
+
+    Production fetches FETCH_SESSIONS (500) bars. With fewer, the stateful replay starts later
+    and the first correction it sees, the only one MIN_CORRECTION_PCT gates, can differ. The
+    research asks for more (pipeline.HISTORY_BARS_NEEDED)."""
+    for sym, h in histories.items():
+        first = next((i for i, b in enumerate(h) if b["date"] >= start), None)
+        if first is not None and first + 1 < need:
+            raise ValueError(
+                f"{sym}: only {first + 1} bars up to {h[first]['date']}; {need} are needed. "
+                "Fetch from an earlier date."
+            )
 
 
 def replay(
@@ -91,6 +118,7 @@ def replay(
         raise ValueError("S&P 500 and NASDAQ date axes differ")
     rule = dd_glue.build_rule()
     thresholds = dd_glue.build_thresholds()
+    by_date = {s: {b["date"]: b for b in h} for s, h in ((SP500, sp), (NASDAQ, nq))}
     out: list[dict] = []
     for i, d in enumerate(dates):
         if d < start or (end is not None and d > end):
@@ -104,17 +132,20 @@ def replay(
             dd = dd_state(chrono, i, rule, thresholds)
             bar = chrono[i]
             prev = chrono[i - 1] if i > 0 else None
+            # the skill compares volume with the last full session around an early close
+            vref = by_date[sym][dd.volume_reference_date] if dd.volume_reference_date else prev
             row = {
                 "date": d,
                 "index": sym,
                 "close": bar["close"],
                 "pct_change": _ratio(bar["close"], prev["close"] if prev else None),
-                "volume_change": _ratio(bar["volume"], prev["volume"] if prev else None),
+                "volume_change": _ratio(bar["volume"], vref["volume"] if vref else None),
                 "is_dd": dd.today_is_dd,
                 "d5": dd.d5,
                 "d15": dd.d15,
                 "d25": dd.d25,
                 "ftd_state": idx_state["state"],
+                "market_status": idx_state.get("market_status"),
                 "ftd_date": ftd.get("ftd_date") if ftd.get("ftd_detected") else None,
                 "rally_day1_date": rally.get("day1_date"),
                 "swing_low_date": swing.get("swing_low_date"),
@@ -124,6 +155,7 @@ def replay(
             }
             if keep_raw:
                 row["_ftd"] = dict(idx_state["ftd"]) if idx_state.get("ftd") else None
+                row["_rally_low"] = rally_low(idx_state)
                 row["_dd"] = [
                     {
                         "date": r.date,

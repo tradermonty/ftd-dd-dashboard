@@ -6,8 +6,10 @@ evaluation and index, after selection has been made from design rows alone.
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 
 from engine import replay
 from research import dd_signals, evaluate, ftd_signals, overlay, selection, variants
@@ -15,6 +17,27 @@ from research.split import DESIGN_END, DESIGN_START, TEST_END, TEST_START, day_a
 
 INDICES = (replay.SP500, replay.NASDAQ)
 Pair = tuple[str, dict]  # (index, variant)
+PARALLEL_MIN_BARS = 1000  # below this the FTD replays run in this process
+MAX_WORKERS = 4  # each worker holds both full histories and its own skill modules
+WORKERS_ENV = "FTD_DD_WORKERS"  # 1 = no worker processes (the tests set it)
+
+
+def workers_allowed() -> int:
+    """Worker processes for the FTD replays: FTD_DD_WORKERS if set, else up to MAX_WORKERS."""
+    raw = os.environ.get(WORKERS_ENV)
+    if raw:
+        return max(1, int(raw))
+    return max(1, min(MAX_WORKERS, (os.cpu_count() or 2) - 1))
+
+
+# Bars needed up to the first design session: the 500-bar FTD replay, and the percentile
+# rules' trailing PCTL_LOOKBACK d25 values, each from a full DD window. With fewer, the
+# design period's first years depend on where the fetched history starts.
+HISTORY_BARS_NEEDED = max(replay.FTD_WINDOW, variants.PCTL_LOOKBACK + replay.DD_WINDOW)
+
+
+def require_history(histories: dict[str, list[dict]]) -> None:
+    replay.require_full_window(histories, DESIGN_START, HISTORY_BARS_NEEDED)
 
 
 class Signals:
@@ -40,6 +63,32 @@ class Signals:
                 f"  FTD replay depth={correction_pct:g} gain={min_gain:g} {time.time() - t0:.1f}s"
             )
         return self._ftd[key]
+
+    def prefetch_ftd(self, keys) -> None:
+        """Replay several FTD configurations at once, in worker processes.
+
+        Each configuration replays the 500-bar skill on every session (about a minute
+        and a half on the full history); they are independent, so they run in parallel.
+        Results are the same as computing them one by one. Small histories (tests) stay
+        in this process."""
+        todo = sorted({k for k in keys if k not in self._ftd})
+        workers = min(len(todo), workers_allowed())
+        if workers < 2 or len(self.histories[INDICES[0]]) < PARALLEL_MIN_BARS:
+            for k in todo:
+                self.ftd_events(*k)
+            return
+        t0 = time.time()
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            futures = {
+                k: pool.submit(ftd_signals.ftd_event_table, self.histories, *k, self.start)
+                for k in todo
+            }
+            for k in todo:
+                self._ftd[k] = futures[k].result()
+        self._log(
+            f"  FTD replays of {len(todo)} configurations in {workers} processes "
+            f"{time.time() - t0:.1f}s"
+        )
 
     def dd_series(self, index: str, decl: float, vol: str) -> dd_signals.DDSeries:
         key = (index, decl, vol)
@@ -154,6 +203,7 @@ def run_pipeline(
     last = histories[INDICES[0]][-1]["date"]
     test_end = min(test_end or TEST_END, last)
     sig = Signals(histories, start=design_start, log=log)
+    sig.prefetch_ftd((v["correction_pct"], v["min_gain"]) for v in ftd_vars)
     sig_defs = _dedupe_signals(dd_vars)
     base = _baselines(ftd_vars, dd_vars, sig_defs)
 

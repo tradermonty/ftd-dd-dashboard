@@ -148,8 +148,8 @@ def test_b_violation_sentences_match_the_data(built, lang):  # noqa: F811
 
 def test_rally_day1_definition_matches_the_vendored_code(built):  # noqa: F811
     ja, en = plain(built, "ja/definitions.html"), plain(built, "en/definitions.html")
-    assert "上半分" in ja and "取り消" in ja
-    assert "top half" in en and "reset" in en
+    assert "上半分" in ja and "失敗" in ja and "期限切れ" in ja
+    assert "top half" in en and "fails" in en and "expires" in en
 
 
 def test_index_difference_explains_qqq_etf_and_volume(built):  # noqa: F811

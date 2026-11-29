@@ -18,6 +18,11 @@ Col = tuple[str, str, str]
 PCT_FRACTION = "fraction (0.01 = 1%)"
 PCT_POINTS = "percent (1.5 = 1.5%)"
 
+VOLUME_REFERENCE = (
+    "Volume change versus the skill's volume reference: the previous session, or around an "
+    "early close (and on the session after one) the last full-length session."
+)
+
 DAILY_STATUS: dict[str, Col] = {
     "date": ("date", "ISO 8601", "XNYS session date."),
     "index": ("str", "", "Index symbol: ^GSPC (S&P 500) or ^IXIC (Nasdaq Composite)."),
@@ -27,7 +32,11 @@ DAILY_STATUS: dict[str, Col] = {
         PCT_FRACTION,
         "Close-to-close change versus the previous session. Empty on the first fetched bar.",
     ),
-    "volume_change": ("float", PCT_FRACTION, "Volume change versus the previous session."),
+    "volume_change": (
+        "float",
+        PCT_FRACTION,
+        VOLUME_REFERENCE,
+    ),
     "is_dd": ("bool", "", "True when this session is a Distribution Day (rule of the skill)."),
     "d5": (
         "int",
@@ -48,7 +57,8 @@ DAILY_STATUS: dict[str, Col] = {
         "enum",
         "",
         "FTD state machine of this index: NO_SIGNAL, CORRECTION, RALLY_ATTEMPT, FTD_WINDOW, "
-        "FTD_CONFIRMED, RALLY_FAILED or FTD_INVALIDATED.",
+        "FTD_CONFIRMED, UPTREND_RESUMED (a new high without an FTD), RALLY_FAILED or "
+        "FTD_INVALIDATED.",
     ),
     "ftd_date": (
         "date",
@@ -74,6 +84,13 @@ DAILY_STATUS: dict[str, Col] = {
         "",
         "True when the close is below both the 21-day EMA and the 50-day SMA. Empty if either "
         "average cannot be computed.",
+    ),
+    "market_status": (
+        "enum",
+        "",
+        "Market status of this index from ftd-detector: confirmed_uptrend, "
+        "uptrend_under_pressure or market_in_correction. Empty while the replay has not yet "
+        "seen a qualifying correction.",
     ),
 }
 
@@ -105,13 +122,14 @@ FTD_EVENTS: dict[str, Col] = {
     "invalidation_date": (
         "date",
         "ISO 8601",
-        "First close below the FTD-day low within 60 sessions. Empty if none.",
+        "First session within 60 sessions whose intraday low is below the low the rally "
+        "started from (the skill's FTD failure). Empty if none.",
     ),
     "invalidated_within_60": (
         "bool",
         "",
         "True/False, or empty when fewer than 60 sessions have elapsed and no invalidation "
-        "has happened yet.",
+        "has happened yet, or when the skill could not judge it (missing price data).",
     ),
 }
 
@@ -127,7 +145,11 @@ DISTRIBUTION_DAYS: dict[str, Col] = {
     "index": ("str", "", "Index symbol."),
     "date": ("date", "ISO 8601", "Distribution Day date."),
     "pct_change": ("float", PCT_POINTS, "Close-to-close change of that day (negative)."),
-    "volume_change_pct": ("float", PCT_POINTS, "Volume change versus the previous session."),
+    "volume_change_pct": (
+        "float",
+        PCT_POINTS,
+        VOLUME_REFERENCE,
+    ),
     "expires_on": (
         "date",
         "ISO 8601",

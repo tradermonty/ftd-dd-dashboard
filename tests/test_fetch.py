@@ -53,6 +53,16 @@ def _full(start: str, end: str, **overrides) -> dict[str, dict]:
     return rows
 
 
+def test_production_chunks_keep_the_old_boundaries():
+    """DEFAULT_START moved to 1991-06-01: 10 chunks, and those since 1999-06-01 keep the
+    boundaries (and so the cache file names) of the earlier start."""
+    chunks = fetch.make_chunks(fetch.DEFAULT_START, date(2026, 11, 6))
+    assert fetch.DEFAULT_START == date(1991, 6, 1)
+    assert len(chunks) == 9
+    assert chunks[2] == (date(1999, 6, 1), date(2003, 5, 31))
+    assert chunks[-1] == (date(2023, 6, 1), date(2026, 11, 6))
+
+
 def test_make_chunks_seven_for_production_range():
     chunks = fetch.make_chunks(date(1999, 6, 1), date(2026, 11, 6))
     assert len(chunks) == 7

@@ -31,7 +31,10 @@ FINAL_BAR_TIME = time(16, 30)  # a session's EOD bar is treated as final from 16
 
 BASE_URL = "https://financialmodelingprep.com/stable/historical-price-eod/full"
 TRUNCATION_ROWS = 5000
-DEFAULT_START = date(1999, 6, 1)
+# Enough sessions before 2000-01-03 for the 500-bar FTD replay and the research's trailing
+# 1,260-session percentile rules (pipeline.HISTORY_BARS_NEEDED); 4-year chunks stay on the
+# boundaries of the earlier 1999-06-01 start.
+DEFAULT_START = date(1991, 6, 1)
 DEFAULT_SYMBOLS = ("^GSPC", "^IXIC")
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CACHE_DIR = ROOT / "data" / "raw"
@@ -55,7 +58,7 @@ def get_xnys():
     import exchange_calendars as xcals
 
     # The default calendar starts in 2006; an explicit start is mandatory.
-    return xcals.get_calendar("XNYS", start="1999-01-01")
+    return xcals.get_calendar("XNYS", start="1991-01-01")
 
 
 def load_api_key() -> str:

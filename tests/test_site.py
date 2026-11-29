@@ -174,7 +174,7 @@ def test_definitions_cite_vendored_thresholds(built):
     assert d["gain_min"] == 1.25 and d["min_correction_pct"] == 3.0  # from vendor, not typed here
     html = read(built, "en/definitions.html")
     assert f"{d['gain_min']:g}%" in html
-    assert str(d["analysis_bars"]) in html and str(d["swing_lookback"]) in html
+    assert str(d["ftd_fetch_bars"]) in html and f"{d['deep_correction_pct']:g}%" in html
     shares = facts.base_rates(facts.load_facts(built))
     assert pages.pct(shares[0]["dd_share"]) in html
 

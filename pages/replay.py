@@ -1,4 +1,4 @@
-"""Replay the vendored ftd-detector (pages/skill) day by day on the local FMP cache.
+"""Replay the vendored skills (vendor/, VENDOR.lock) day by day on the local FMP cache.
 
 Each session since 2000-01-03 is judged from the 500 bars that end on it, the way the skill
 runs in production. Writes one row per session to <out csv>.
@@ -7,78 +7,30 @@ usage: python pages/replay.py <out csv>
 """
 
 import csv
-import functools
-import importlib.util
 import json
 import sys
 import time
-from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "pages" / "skill"
-SKILL_DD = ROOT / "pages" / "skill_dd"
+sys.path.insert(0, str(ROOT))
+
+from engine import loader  # noqa: E402
+from engine.events import distribution_days  # noqa: E402
+
 WINDOW = 500
 START = "2000-01-03"
 
 
 def load_skill():
-    sys.path.insert(0, str(SKILL))
-    spec = importlib.util.spec_from_file_location("rally_tracker_v2", SKILL / "rally_tracker.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    # The skill asks the exchange calendar about each bar on every call (about 0.1 s each),
-    # which makes a 26-year replay take hours. A session's calendar entry never changes, so
-    # cache it; the skill's own logic is untouched.
-    cal = sys.modules["_market_calendar"]
-    original = cal.is_early_close
-    early = _early_closes()
-    # spot-check the shortcut against the skill's own answer on recent sessions and every
-    # early close we know, so a calendar change cannot silently diverge
-    probe = sorted(early)[-12:] + [date(2026, 11, 25), date(2026, 11, 30), date(2025, 7, 7)]
-    for d in probe:
-        if original("XNYS", d) != (d in early):
-            raise SystemExit(f"early-close shortcut disagrees with the skill on {d}")
-
-    def is_early_close(venue, session_date):
-        if venue not in ("XNYS", "NYSE"):
-            return original(venue, session_date)
-        return session_date in early
-
-    cal.is_early_close = is_early_close
-
-    # session_for_date asks the provider one day at a time; read the whole schedule once
-    norm, tz, sched = cal._schedule("XNYS", date(1995, 1, 1), date(2035, 12, 31))
-    rows = {ts.date(): row for ts, row in sched.iterrows()}
-    original_session = cal.session_for_date
-
-    @functools.cache
-    def session_for_date(venue, session_date):
-        if venue not in ("XNYS", "NYSE") or not isinstance(session_date, date):
-            return original_session(venue, session_date)
-        row = rows.get(session_date)
-        return None if row is None else cal._session_from_row(norm, tz, session_date, row)
-
-    for d in probe + [date(2026, 11, 26), date(2026, 11, 28)]:
-        if original_session("XNYS", d) != session_for_date("XNYS", d):
-            raise SystemExit(f"session shortcut disagrees with the skill on {d}")
-    cal.session_for_date = session_for_date
-    return mod
+    """ftd-detector's rally_tracker from vendor/ (engine.loader caches the calendar lookups)."""
+    return loader.load_ftd_modules().rally_tracker
 
 
 def load_dd():
-    """The production ibd_monitor of pages/skill_dd; its _market_calendar is the patched one
-    above (the two skills ship byte-identical copies, checked here)."""
-    if (SKILL_DD / "scripts" / "_market_calendar.py").read_bytes() != (
-        SKILL / "_market_calendar.py"
-    ).read_bytes():
-        raise SystemExit("the two skills' _market_calendar.py differ; load them separately")
-    spec = importlib.util.spec_from_file_location(
-        "ibd_monitor_v2", SKILL_DD / "scripts" / "ibd_monitor.py"
-    )
-    mon = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mon)
-    config = mon.load_config(None)
+    """The production ibd_monitor of vendor/ibd_dd with its default config."""
+    mods = loader.load_dd_modules()
+    mon, config = mods.monitor, mods.config
     return mon, config, mon._build_rule(config), mon._build_thresholds(config)
 
 
@@ -101,15 +53,6 @@ def dd_day(dd, window_newest_first):
     ]
 
 
-@functools.lru_cache(maxsize=1)
-def _early_closes() -> frozenset:
-    import pandas_market_calendars as pmc
-
-    nyse = pmc.get_calendar("NYSE")
-    sched = nyse.schedule(start_date="1995-01-01", end_date="2035-12-31")
-    return frozenset(ts.date() for ts in nyse.early_closes(sched).index)
-
-
 def bars(prefix: str) -> list[dict]:
     out = {}
     for p in sorted((ROOT / "data/raw").glob(f"{prefix}_*.json")):
@@ -126,6 +69,9 @@ def main(out: Path) -> None:
     dates = [b["date"] for b in sp]
     if dates != [b["date"] for b in nq]:
         raise SystemExit("S&P 500 and Nasdaq bars are not on the same sessions")
+    first = next(i for i, d in enumerate(dates) if d >= START)
+    if first + 1 < WINDOW:  # production judges every day on 500 bars
+        raise SystemExit(f"only {first + 1} bars up to {START}; fetch from an earlier date")
     rows, dd_rows, t0 = [], [], time.time()
     for i, d in enumerate(dates):
         if d < START:
@@ -178,9 +124,6 @@ def main(out: Path) -> None:
         w.writeheader()
         w.writerows(rows)
     # one row per DD, expiry and invalidation as the research build derives them
-    sys.path.insert(0, str(ROOT))
-    from engine.events import distribution_days
-
     dd_out = out.with_name("dd_days.csv")
     events = distribution_days(dd_rows, dates)
     with dd_out.with_suffix(".tmp").open("w", newline="", encoding="utf-8") as fh:

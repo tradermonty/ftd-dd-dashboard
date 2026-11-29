@@ -193,6 +193,7 @@ def build_run(
                     "combined_state": "NO_SIGNAL",
                     "risk_level": "CAUTION" if k > 30 else "NORMAL",
                     "market_below_ma": False,
+                    "market_status": "",
                 }
             )
     data = run / "data"

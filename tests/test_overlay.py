@@ -135,12 +135,15 @@ def test_invalidation_exit_is_close_below_ftd_day_low():
     assert all(e == 1.25 for e in without[2:])
 
 
-def test_invalidation_rule_equals_vendored_check():
-    mod = loader.load_ftd_modules().post_ftd_monitor
+def test_invalidation_rule_equals_vendored_warning():
+    """The pre-registered exit (first close below the FTD-day low) is the skill's FTD warning.
+    A tiny rally low keeps the skill's own failure test out of the way."""
+    life = loader.load_ftd_modules().ftd_lifecycle
     bars = make_bars(80, seed=7)
     dates, closes, lows = split(bars)
     for ftd_i in (10, 25, 40):
-        vend = mod.check_ftd_invalidation(bars, ftd_i)
+        vend = life.assess_lifecycle(bars, ftd_i, 1e-9)
+        assert vend["invalidated"] is False
         exp, ep = overlay.decide_exposure(
             dates,
             closes,
@@ -151,8 +154,8 @@ def test_invalidation_rule_equals_vendored_check():
             use_invalidation=True,
             leverage=1.5,
         )
-        if vend["invalidated"]:
-            assert ep and ep[0]["exit"] == vend["invalidation_date"]
+        if vend["warning"]:
+            assert ep and ep[0]["exit"] == vend["warning_date"]
             assert ep[0]["reason"] == "invalidation"
         else:
             assert not ep or ep[0]["exit"] is None

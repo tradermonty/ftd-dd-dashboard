@@ -1,7 +1,7 @@
 """FTD signal variants (spec §3.6).
 
 Correction depth and minimum gain are applied by loading an independent `rally_tracker`
-module instance (engine.loader.load_rally_tracker) and running the production 80-bar replay
+module instance (engine.loader.load_rally_tracker) and running the production 500-bar replay
 with it. The events themselves come from engine.events.ftd_events (extend, don't duplicate).
 
 "Require volume above the 50d average" is a POST-FILTER on the vendored output
@@ -54,6 +54,7 @@ def replay_ftd_rows(
                     "rally_day1_date": (s.get("rally_attempt") or {}).get("day1_date"),
                     "swing_low_date": (s.get("swing_low") or {}).get("swing_low_date"),
                     "_ftd": dict(s["ftd"]) if s.get("ftd") else None,
+                    "_rally_low": replay.rally_low(s),
                 }
             )
     return out

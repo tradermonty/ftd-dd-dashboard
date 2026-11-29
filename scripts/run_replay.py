@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     t1 = time.time()
 
+    replay.require_full_window(histories)
     records = replay.replay(histories)
     t2 = time.time()
     replay.write_daily_status(records, args.out_dir / "daily_status.csv")

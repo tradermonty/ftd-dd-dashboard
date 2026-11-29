@@ -10,6 +10,11 @@ test-period results are therefore not a clean out-of-sample check, in the same w
 The figures below are the ones the plan states. Nothing in the run is built from them;
 `verify` recomputes them from the run's own data/daily_status.csv so that the record cannot
 drift from the data (the publish gate calls it).
+
+They were seen with the skills vendored then (`vendor_ref`). A later vendor update changes
+the DD judgment and so the figures; the same statistics recomputed with each later ref are
+recorded in RECOMPUTED, and `verify` checks the run against the entry of its own ref. The
+figures that were seen, and that the plan and the pages state, stay those of `vendor_ref`.
 """
 
 from __future__ import annotations
@@ -45,6 +50,19 @@ CONTAMINATION_R = {
         "period, had been seen, so the test period was not untouched when R was designed"
     ),
     "clean_out_of_sample": False,
+    "vendor_ref": "a1d65fd4500051e267863a7d2229cf66d5f5fed5",
+}
+# The same statistics over the same period, recomputed after a vendor update (rounded to
+# 0.1 percentage point like the record). Not seen before R was designed.
+RECOMPUTED = {
+    "58108806bb46b39cc6ea1995d975bc97681eaa2f": {
+        "recorded_on": "2026-11-29",
+        "dd_day_share": {"^GSPC": 0.196, "^IXIC": 0.203},
+        "p_drawdown_60d": {
+            "^GSPC": {"NORMAL": 0.120, "SEVERE": 0.195},
+            "^IXIC": {"NORMAL": 0.267, "SEVERE": 0.235},
+        },
+    },
 }
 # The risk levels compared in the record; the d25 share is only checked to a coarse bound.
 TOLERANCE = 0.0006  # the figures are recorded to 0.1 percentage point
@@ -78,10 +96,22 @@ def recompute(daily_status: Path) -> dict:
     return out
 
 
-def verify(daily_status: Path) -> list[str]:
-    """Problems found when the recorded figures are compared with the data (empty = they agree)."""
+def figures_for(vendor_ref: str | None) -> dict | None:
+    """The recorded figures for the skills at `vendor_ref` (None: not recorded)."""
+    if vendor_ref is None or vendor_ref == CONTAMINATION_R["vendor_ref"]:
+        return CONTAMINATION_R["figures"]
+    return RECOMPUTED.get(vendor_ref)
+
+
+def verify(daily_status: Path, vendor_ref: str | None = None) -> list[str]:
+    """Problems found when the recorded figures are compared with the data (empty = they agree).
+
+    `vendor_ref` is the ref the run's skills were vendored from (VENDOR.lock); None checks
+    the figures as seen."""
     got = recompute(daily_status)
-    want = CONTAMINATION_R["figures"]
+    want = figures_for(vendor_ref)
+    if want is None:
+        return [f"no contamination figures for vendor ref {vendor_ref}: add them to RECOMPUTED"]
     problems = []
     start, end = CONTAMINATION_R["period"]
     for sym, share in want["dd_day_share"].items():

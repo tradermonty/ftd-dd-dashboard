@@ -144,12 +144,10 @@ def _literal(path: Path, pattern: str) -> int:
 
 
 def definition_values() -> dict:
-    """Thresholds exactly as implemented by the vendored code (module constants / dataclasses);
-    two window lengths are plain literals in the source and are read from the source text."""
+    """Thresholds exactly as implemented by the vendored code (module constants / dataclasses)."""
     rt = loader.load_ftd_modules().rally_tracker
     rule = dd_glue.build_rule()
     th = dd_glue.build_thresholds()
-    src = loader.FTD_DIR / "rally_tracker.py"
     return {
         "min_correction_pct": rt.MIN_CORRECTION_PCT,
         "min_down_days": rt.MIN_DOWN_DAYS,
@@ -158,8 +156,10 @@ def definition_values() -> dict:
         "gain_min": rt.FTD_GAIN_MINIMUM,
         "gain_rec": rt.FTD_GAIN_RECOMMENDED,
         "gain_strong": rt.FTD_GAIN_STRONG,
-        "analysis_bars": _literal(src, r"lookback = min\((\d+), len\(history\)\)"),
-        "swing_lookback": _literal(src, r"search_start = max\(0, i - (\d+)\)"),
+        "dd_pressure_count": rt.DD_PRESSURE_COUNT,
+        "dd_correction_count": rt.DD_CORRECTION_COUNT,
+        "pressure_sma": rt.PRESSURE_SMA,
+        "deep_correction_pct": rt.DEEP_CORRECTION_PCT,
         "ftd_fetch_bars": replay.FTD_WINDOW,
         "invalidation_horizon": events.INVALIDATION_HORIZON,
         "dd_decline_pct": rule.min_decline_pct * 100,

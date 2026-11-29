@@ -1760,10 +1760,9 @@ def definitions_body(c: Ctx) -> str:
                         "def.ftd_swing",
                         pct=g(d["min_correction_pct"]),
                         days=d["min_down_days"],
-                        back=d["swing_lookback"],
                     )
                 ),
-                esc(t("def.ftd_day1")),
+                esc(t("def.ftd_day1", b=d["ftd_day_end"])),
                 esc(
                     t(
                         "def.ftd_window",
@@ -1773,7 +1772,16 @@ def definitions_body(c: Ctx) -> str:
                     )
                 ),
                 esc(t("def.ftd_gain_grades", rec=g(d["gain_rec"]), strong=g(d["gain_strong"]))),
-                esc(t("def.ftd_bars", analysis=d["analysis_bars"], fetch=d["ftd_fetch_bars"])),
+                esc(t("def.ftd_bars", fetch=d["ftd_fetch_bars"])),
+                esc(
+                    t(
+                        "def.ftd_uptrend",
+                        p=d["dd_pressure_count"],
+                        c=d["dd_correction_count"],
+                        sma=d["pressure_sma"],
+                        deep=g(d["deep_correction_pct"]),
+                    )
+                ),
                 esc(t("def.ftd_invalid", h=d["invalidation_horizon"])),
             ]
         )

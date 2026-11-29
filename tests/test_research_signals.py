@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from datetime import date, timedelta
 
 import pytest
 
@@ -182,9 +183,53 @@ def test_gain_and_depth_overrides_change_events(bars):
     strict = ftd_signals.ftd_event_table(h, 3.0, 2.0, start)
     assert all(e["gain_pct"] >= 2.0 for e in strict)
     assert len(strict) <= len(base)
-    deep = ftd_signals.ftd_event_table(h, 10.0, 1.25, start)
-    assert isinstance(deep, list)
-    assert {e["ftd_date"] for e in deep} != {e["ftd_date"] for e in base} or not base
+    # Since the 58108806 skills the correction depth only gates the first correction after
+    # the replay start (an uptrend now ends on distribution days or a 10% drawdown), so on
+    # this segment the deeper setting may give the same events; it must still be applied.
+    assert ftd_signals.tracker_for(10.0, 1.25).MIN_CORRECTION_PCT == 10.0
+
+
+def _first_correction_bars(depth: float) -> list[dict]:
+    """A steady rise, a first correction `depth` deep, then a rally with a 1.6% day 4 on
+    higher volume. Only the first correction after the replay start is gated by depth."""
+    closes = [100.0 * 1.002 ** (k + 1) for k in range(80)]
+    high = closes[-1]
+    closes += [high * (1 - depth * (k + 1) / 8) for k in range(8)]
+    low = closes[-1]
+    closes += [low * 1.004, low * 1.007, low * 1.009, low * 1.025]
+    for _ in range(30):
+        closes.append(closes[-1] * 1.003)
+    vols = [1_000_000.0] * len(closes)
+    vols[91] = 1_500_000.0  # day 4 of the rally
+    d, days = date(2010, 1, 4), []
+    while len(days) < len(closes):
+        if d.weekday() < 5:
+            days.append(d.isoformat())
+        d += timedelta(days=1)
+    out = []
+    for i, (day, c) in enumerate(zip(days, closes, strict=True)):
+        prev = closes[i - 1] if i else c
+        out.append(
+            {
+                "date": day,
+                "open": prev,
+                "high": max(prev, c) * 1.001,
+                "low": min(prev, c) * 0.999,
+                "close": c,
+                "volume": vols[i],
+            }
+        )
+    return out
+
+
+def test_depth_override_gates_the_first_correction():
+    bars4 = _first_correction_bars(0.04)
+    h = {SP: bars4, NQ: copy.deepcopy(bars4)}
+    start = bars4[60]["date"]
+    shallow = ftd_signals.ftd_event_table(h, 3.0, 1.25, start)
+    deep = ftd_signals.ftd_event_table(h, 5.0, 1.25, start)
+    assert {e["ftd_date"] for e in shallow} == {bars4[91]["date"]}
+    assert deep == []  # a 4% correction is not one at depth 5
 
 
 def test_volume_post_filter():
