@@ -88,6 +88,13 @@ h1{font-size:20px;margin:8px 4px 2px}
 .event{margin-top:10px;font-size:13px;font-weight:700;padding:7px 10px;border-radius:10px;background:var(--surface-2)}
 .event:empty{display:none}
 footer{font-size:11px;color:var(--text-3);padding:4px 6px}
+.links a{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
+.links a:first-of-type{border-top:0}
+.links a::after{content:"›";color:var(--text-3);font-size:20px}
+.skill{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
+.skill a{display:block;padding:10px;border-radius:12px;background:var(--surface-2);text-decoration:none;color:var(--text);font-size:13px;font-weight:800}
+.skill a small{display:block;font-weight:500;color:var(--text-2);font-size:11px}
+.skill a::after{content:none}
 </style>
 </head>
 <body>
@@ -117,6 +124,16 @@ footer{font-size:11px;color:var(--text-3);padding:4px 6px}
   <div class="ddrow"><div class="ddn" id="dDD"></div><div class="slots" id="dSlots"></div></div>
   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span style="font-size:12px;color:var(--text-2)">25 取引日の DD</span><span class="lvl" id="dLvl"></span></div>
   <div class="event" id="dEvent"></div>
+</section>
+
+<section class="card links">
+  <a href="index.html">今日の状態にもどる</a>
+  <div class="skill">
+    <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/ftd-detector/">FTD Detector<small>このサイトの FTD 判定</small></a>
+    <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/ibd-distribution-day-monitor/">DD Monitor<small>このサイトの DD 判定</small></a>
+    <a href="https://tradermonty.github.io/claude-trading-skills/ja/skills/exposure-coach/">Exposure Coach<small>株式の比率の目安</small></a>
+  </div>
+  <a href="https://github.com/tradermonty/claude-trading-skills">claude-trading-skills（GitHub）</a>
 </section>
 
 <footer>IBD 公式ではなく、オープンソースのスキルの定義による自動判定です。教育用の表示で、売買をすすめるものではありません。</footer>
