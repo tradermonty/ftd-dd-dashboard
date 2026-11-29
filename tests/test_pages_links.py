@@ -36,8 +36,9 @@ def test_every_page_links_the_guide_and_the_guide_links_back(lang):
 
 
 def test_guide_failure_counts_are_stated_the_same_in_both_languages():
-    # 2000 to Sept 2026, FTDs with a complete 60-session window (ftd_events.csv, 2026-11-27 run)
+    # FTDs with a complete 60-session window as of 2026-11-27 (ftd_events.csv and daily_status.csv
+    # of that run): undercut the rally low, and back in a correction for any reason
     for lang in ("en", "ja"):
         g = (SITE / lang / "guide.html").read_text(encoding="utf-8")
-        for n in ("28", "62", "50", "93"):
+        for n in ("28", "62", "50", "93", "45", "69", "2026"):
             assert n in g, (lang, n)
