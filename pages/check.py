@@ -13,7 +13,7 @@ bad = []
 with sync_playwright() as p:
     b = p.chromium.launch()
     for lang in ("ja", "en"):
-        for page in ("index.html", "history.html"):
+        for page in ("index.html", "history.html", "guide.html"):
             pg = b.new_page(viewport={"width": 390, "height": 844})
             errs = []
             pg.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
