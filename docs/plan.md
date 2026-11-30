@@ -13,7 +13,7 @@ Site: `https://tradermonty.github.io/ftd-dd-dashboard/`
 | Item | Decision |
 |---|---|
 | Indexes | `^GSPC` (S&P 500) and `^IXIC` (NASDAQ Composite), as IBD uses |
-| Period | Published from 2000-01-03. Fetched from 1999-06-01 so the judgment has a run-up |
+| Period | Published from 2000-01-03. Fetched from 1991-06-01 so every judged day has the 500 bars the FTD skill fetches and the research's percentile rules have their full 1,260-session lookback from the first design day (1999-06-01 until 2026-11-29, section 3.8) |
 | Languages | Japanese and English. Pages under `/ja/` and `/en/`; CSVs and column names are English for both |
 | Updates | Once a day after the US close, weekdays only |
 | Publication | **Public since 2026-11-28.** FMP's terms 2.2.2 and 2.6.1 require written permission to display or redistribute its data publicly (checked in the terms on 2026-11-07). FMP had not answered by 2026-11-28, and the owner decided to publish anyway so the dashboard can be used and evaluated daily, accepting that risk (R7). The repository is public and `main` holds code only: FMP prices and the CSVs derived from them never go into `main` (`data/raw/`, `build/`, `tests/fixtures/bars.json` are git-ignored). The site is the `gh-pages` branch, rebuilt every weekday by GitHub Actions (section 5.2) |
@@ -25,6 +25,10 @@ Checked 2026-11-07 16:25-16:55 by reading the source, querying FMP, and a trial 
 real `rally_tracker.py`. Line numbers refer to the claude-trading-skills ref vendored then.
 
 ### 1.1 FTD judgment (`skills/ftd-detector/scripts/`)
+
+Checked at the first vendored ref `a1d65fd450`; line numbers are of that ref. Since
+`58108806` the judgment is a stateful replay of 500 bars and several points below no longer
+hold (section 3.8).
 
 - `rally_tracker.get_market_state(sp500_history, nasdaq_history)` (line 506) takes newest-first
   histories, sorts them oldest-first internally (lines 523-524) and calls `analyze_single_index()`.
@@ -79,8 +83,8 @@ real `rally_tracker.py`. Line numbers refer to the claude-trading-skills ref ven
 
 - `exchange-calendars>=4.5,<5` XNYS, as market_breadth uses.
 - By default it holds sessions only from 2006-11-07 (checked on 4.13.2). Pass the start:
-  `get_calendar("XNYS", start="1999-01-01")`. With it, 1999-06-01 to 2003-05-30 is 1,005
-  sessions, matching FMP's row count.
+  `get_calendar("XNYS", start="1991-01-01")` (1999-01-01 until 2026-11-29). With it,
+  1999-06-01 to 2003-05-30 is 1,005 sessions, matching FMP's row count.
 
 ### 1.5 How market_breadth publishes
 
@@ -100,25 +104,25 @@ but has no keepalive job, and its concurrency group is `daily-pages`.
 
 ```
 ftd-dd-dashboard/
-├─ vendor/                   research build: skills at the ref in VENDOR.lock
-│  ├─ ftd_detector/          rally_tracker.py, post_ftd_monitor.py
-│  ├─ ibd_dd/                distribution_day_tracker.py, models.py, history_utils.py,
-│  │                         risk_classifier.py, math_utils.py
+├─ vendor/                   skills at the ref in VENDOR.lock (research build and dashboard)
+│  ├─ ftd_detector/          rally_tracker.py, post_ftd_monitor.py, ftd_lifecycle.py,
+│  │                         _price_bars.py, _market_calendar.py
+│  ├─ ibd_dd/scripts/        ibd_monitor.py and the 11 modules it imports
+│  ├─ ibd_dd/config/         default.yaml (read by ibd_monitor.load_config)
 │  └─ VENDOR.lock            source commit SHA and SHA-256 of each file
 ├─ engine/
 │  ├─ loader.py              loads the vendored modules
+│  ├─ calendar_cache.py      serves the skills' exchange-calendar lookups from memory
 │  ├─ fetch.py               fetches FMP in ranges, joins and checks them
 │  ├─ replay.py              re-judges one session at a time
-│  ├─ dd_glue.py             copy of the DD-counting part of production ibd_monitor.analyze_index
+│  ├─ dd_glue.py             calls production ibd_monitor.analyze_index
 │  ├─ events.py              extracts events from the judgments
 │  ├─ outcomes.py            returns after events and their statistics
 │  └─ retention.py           keeps or deletes old runs (section 5.1)
 ├─ research/                 research phases R and R2 (sections 3.6, 3.7)
 ├─ webgen/, site/templates/  the research site (pages, Japanese/English wording) and its checks
 ├─ pages/                    the public dashboard (section 5.2)
-│  ├─ skill/                 ftd-detector scripts at the ref in SOURCE.json (dashboard only)
-│  ├─ skill_dd/              ibd-distribution-day-monitor at the same ref (dashboard only)
-│  ├─ replay.py              judges every session since 2000 with both
+│  ├─ replay.py              judges every session since 2000 with the vendored skills
 │  ├─ build_data.py          mock_data.js (top page) and history_data.js (look-back page)
 │  ├─ check.py               opens the 4 pages at phone width
 │  └─ site/                  the mobile pages (/, /ja/, /en/)
@@ -140,27 +144,34 @@ ftd-dd-dashboard/
   disagree.
 - `scripts/sync_vendor.py --ref <commit>` vendors them and records the commit and hashes in
   `VENDOR.lock`. Tests check the copies against the lock.
-- Only the files in section 2 are copied; `ibd_monitor.py`, `fmp_client.py` and
-  `report_generator.py` are not.
-- Loading:
-  - FTD side: read straight from the file with `importlib.util.spec_from_file_location`.
-  - DD side has `from models import ...`, so `vendor.ibd_dd.models` is registered as
-    `sys.modules["models"]` before `distribution_day_tracker` is loaded.
-- `dd_glue.py` copies production `analyze_index`'s counting, so a test checks that it matches
-  production `analyze_index` on the same data.
-- The public dashboard judges with a newer ref, claude-trading-skills `58108806`: FTDs and rally
-  attempts with the ftd-detector scripts (`pages/skill/`), distribution days, d5/d15/d25 and
-  risk levels with production `ibd_monitor.analyze_index` of ibd-distribution-day-monitor
-  (`pages/skill_dd/`, 85 bars newest-first, `as_of=None`). That ref compares volume with the
-  last full session around an early close (#892), so 12 DDs per index since 2000 that the
-  vendored ref finds on the session after an early close are not DDs on the dashboard. Bringing
-  `vendor/` up to the newer skills is open work.
+- The files in section 2 are copied: every module the FTD replay imports, and
+  `ibd_monitor.py` with all its imports and `config/default.yaml`, so production
+  `analyze_index` itself runs.
+- Loading (`engine/loader.py`): the scripts import each other by bare name (`from models
+  import ...`, `from _market_calendar import ...`) and `ibd_monitor.py` inserts its folder into
+  `sys.path`. Each file is executed as a fresh module under a private name, with the modules it
+  imports registered under their bare names only while it runs; `sys.modules` and `sys.path`
+  are restored afterwards. Both skills ship a byte-identical `_market_calendar.py` (checked);
+  one instance is shared, and its exchange-calendar answers are cached for 1995-2035
+  (`engine/calendar_cache.py`, spot-checked against the uncached answers). The FTD
+  correction parameters can be changed by `FTD_*` environment variables in the skill; loading
+  refuses to run when one is set.
+- `dd_glue.py` calls production `analyze_index` (85 bars newest-first, `as_of=None`, the
+  vendored default config). Research DD variants rebuild the detection for other thresholds and
+  volume rules; at the baseline they equal production (tested).
+- The research build and the public dashboard judge with the same vendored ref,
+  claude-trading-skills `58108806` (updated from `a1d65fd450` on 2026-11-29; the change of
+  every count is in section 3.8).
 
 ## 3. Processing
 
 ### 3.1 Fetch (fetch.py)
 
-- 1999-06-01 to the run date in 7 ranges of 4 years: 14 requests for the two indexes.
+- 1991-06-01 to the run date in 9 ranges of 4 years: 18 requests for the two indexes. The
+  ranges keep the boundaries of the earlier 1999-06-01 start. Every replayed session must
+  have 500 bars ending on it (`replay.require_full_window`), and the research needs 1,345
+  bars up to 2000-01-03 (`pipeline.HISTORY_BARS_NEEDED`: the 1,260-session percentile
+  lookback plus one 85-bar DD window); the scripts stop otherwise.
 - Each range must return fewer than 5,000 rows; exactly 5,000 is taken as truncated and fails.
 - After joining: no duplicate dates, and the dates match XNYS sessions exactly.
 - No rows are dropped. Dropping one turns "the previous day" into two days back and changes the
@@ -171,15 +182,15 @@ ftd-dd-dashboard/
 
 For each session t, only data up to t is used.
 
-- **FTD:** the latest 80 bars ending at t, newest-first, into `get_market_state()`, then
-  `assess_post_ftd_health()` on the same 80 oldest-first. Same order as production
-  `ftd_detector.py`.
-- **Distribution days:** the latest 85 bars ending at t through `detect_distribution_days()` ->
-  `enrich_records()` -> `dd_glue`. `enrich_records()` mutates its input, so each day gets fresh
-  records.
+- **FTD:** the latest 500 bars ending at t (production `FETCH_SESSIONS` since 58108806),
+  newest-first, into `get_market_state()`, which replays them oldest to newest with state,
+  then `assess_post_ftd_health()` on the same bars oldest-first. Same order as production
+  `ftd_detector.py`. (Before 58108806: 80 bars; see section 3.8.)
+- **Distribution days:** the latest 85 bars ending at t through production
+  `ibd_monitor.analyze_index` (`dd_glue`). Each call gets fresh copies of the bars.
 
-Each day's state is one row of `daily_status.csv`. A review trial showed 5,000 days replay in
-seconds.
+Each day's state is one row of `daily_status.csv`. The full replay takes about 95 seconds;
+the 12 FTD configurations of research R run in parallel worker processes (about 5 minutes).
 
 ### 3.3 Events (events.py)
 
@@ -458,6 +469,83 @@ not HIGH or SEVERE"):
   `~/PycharmProjects/claude-trading-skills`, changed with `CTS_CHECKOUT` or `--upstream`).
   Without the upstream checkout it records SKIP with the reason.
 
+### 3.8 Skill update to 58108806 (2026-11-29)
+
+The vendored skills moved from claude-trading-skills `a1d65fd450` (2026-11-08) to `58108806`,
+the ref the public dashboard already used. Nothing was chosen by looking at results: the update
+follows the skill, and every research rule, the variant grid (hashes unchanged), the split and
+`TEST_END` stay as registered. The research was then recomputed once with the same selectors.
+
+What changed in the skills:
+- FTD (`rally_tracker.py`): a stateful forward replay of the last 500 bars (`ftd_detector`'s
+  `FETCH_SESSIONS`) instead of a judgment on the last 60 of 80 bars. A rally fails on an
+  intraday low below the reference low of its pullback; with no FTD by day 10 it expires. After
+  an FTD the uptrend is under pressure or ends on distribution days, the 50-session SMA or a 10%
+  drawdown. A new closing high without an FTD ends a correction (`UPTREND_RESUMED`, new value
+  of `ftd_state`). Each index also has a `market_status` (new column of `daily_status.csv`).
+- FTD failure (`check_ftd_invalidation`): an intraday low below the rally low. A close below the
+  FTD-day low is now only a warning. `ftd_events.csv` uses the new rule for
+  `invalidation_date` / `invalidated_within_60`. Research A's stop and R2's invalidation exit
+  were registered as "the first close below the FTD-day low" and keep that rule.
+- DD (#892): around an early close, volume is compared with the last full-length session. The
+  research's own DD detection (variants) applies the same reference.
+
+Counts, 2000-01-03 to 2026-11-27, before -> after (^GSPC / ^IXIC):
+- FTD events 138 -> 62 / 194 -> 95; rally attempts 601 -> 371 / 710 -> 352; FTDs invalidated
+  within 60 sessions 99 -> 28 / 146 -> 52.
+- Distribution days 1345 -> 1333 / 1386 -> 1374: 12 per index removed, all on the session after
+  an early close; none added.
+- The research replay equals the public dashboard's replay on all 13,534 rows (state, market
+  status, FTD date, day 1, DD flag, d5/d15/d25, risk level).
+
+Research, picks before -> after (design period only, same rules):
+- A ^GSPC `ftd_c3_g2_v1` -> `ftd_c3_g1.25_v1`; A ^IXIC unchanged (`ftd_c3_g1.25_v1`).
+- B unchanged for both indexes.
+- C ^GSPC `dd_d-0.5_prev_day_skill_severe` -> `dd_d-0.5_prev_day_pctl10` (after the history
+  start fix below; `dd_d-1_avg50_pctl10` before it); C ^IXIC `dd_d-0.5_prev_day_pctl10` ->
+  `dd_d-1_prev_day_pctl10`. The leading candidates were close (^GSPC design spread of the old
+  pick 0.0888 -> 0.0698), so 12 fewer DDs per index were enough to reorder them. The new
+  ^GSPC pick has a test spread of 0.0003 against the baseline's 0.0630.
+- R2 ^GSPC `overlay_k5_inv1_L1.25` -> `overlay_k3_inv0_L1.25`; ^IXIC `overlay_k3_inv1_L1.25` ->
+  `overlay_k5_inv1_L1.25`. Test-period CAGR over buy and hold shrank: ^GSPC 12.7% -> 11.5%
+  (buy and hold 11.4%), ^IXIC 16.0% -> 15.2% (15.0%).
+- The correction-depth dimension of the FTD grid (3, 5, 8, 10%) is now almost inert: the
+  setting gates only the first correction after the replay start, because an uptrend now ends on
+  distribution days or a 10% drawdown. Design events, ^GSPC gain 1.25%: 90/68/41/34 before,
+  38/38/36/33 after; ^IXIC 130/102/76/61 before, 58/58/58/57 after. The grid is kept as
+  registered (decided 2026-11-29). Using the skill's new knobs (`FTD_CORRECTION_DD_COUNT`,
+  `FTD_CORRECTION_MIN_DRAWDOWN_PCT`) would be a new, separately registered study.
+- The test-period results of the old ref had been seen before this recomputation. The new ref's
+  test results were produced once, after the picks; no rule was changed after seeing them.
+- The "background" figures of section 3.6 were seen with the old ref and stay as recorded. The
+  same statistics at the new ref are recorded in `research/contamination.py` (`RECOMPUTED`), and
+  the gate checks a run against the entry of its own vendored ref.
+- History start (input data, found by independent reviews on 2026-11-29; both steps were
+  decided before their results were seen). The history began 1999-06-01, 150 bars before
+  2000-01-03, so:
+  - the 500-bar FTD replay of the 349 sessions 2000-01-03 to 2001-05-21 started later than
+    production would;
+  - the percentile rules (d25 against the trailing 1,260 sessions, at least 252) gave no
+    signal before 2000-05-30, which leaves out the March 2000 top, and used short lookbacks
+    for years after. The design period's C and B figures of those variants depended on where
+    the fetched history happened to start.
+  The fetch first moved to 1995-06-01 and then to 1991-06-01 (2,170 bars before 2000-01-03),
+  and the research now requires 1,345. Results:
+  - FTD and DD judgments of every session since 2000: identical at both steps.
+  - Picks: only C ^GSPC moved, at the 1995 step, from `dd_d-1_avg50_pctl10` (design spread
+    0.0756 -> 0.0635) to `dd_d-0.5_prev_day_pctl10` (0.0102 -> 0.0717). Its test spread is
+    0.0003 against the baseline's 0.0630; the old pick's was 0.1614. The 1991 step changed no
+    pick and no test result.
+  - Other design figures of the percentile variants moved: B rows of all of them at the 1995
+    step (e.g. ^IXIC `dd_d-0.2_prev_day_pctl20_e0` CAGR 3.04% -> 1.68%), 14 B rows at the 1991
+    step; B's qualifying counts went ^GSPC 60 -> 53, ^IXIC 58 -> 60. B picks and test results
+    did not change.
+  - The 500-bar replay makes one publish run (build, research, the gate's full recompute and
+    the dashboard replay) much longer than with 80 bars; the GitHub Actions job's 30-minute
+    limit has not been checked with this code yet.
+- The publish gate's limit on changed past events (section 5) was lifted once for this update
+  (`--max-changes`); the change is recorded in that run's `validation.json`.
+
 ## 4. Published files
 
 ### 4.1 Data (`/data/`)
@@ -561,16 +649,16 @@ Checks:
 
 Each phase is test-first.
 
-| Phase | Content | Done when | Status (2026-11-28) |
+| Phase | Content | Done when | Status (2026-11-29) |
 |---|---|---|---|
 | P0 | FMP terms (R7). The 2026-11-07 search excerpt says public display or distribution of FMP data, and of data computed from it, needs a separate Data Display and Licensing Agreement, even free and non-commercial. On 2026-11-07 the owner wrote to FMP from a personal mailbox (as reported by the owner) | A written answer from FMP fixing what may be published | No answer yet. The owner published anyway on 2026-11-28 (section 0) |
 | P1 | Repository, vendoring, loader | Both skills load in one process; the lock check passes | Done |
 | P2 | fetch, replay, dd_glue | The newest day's judgment equals production functions given the same `^GSPC` and `^IXIC` data (not compared through the CLI, which is fixed to QQQ); `dd_glue` equals production `analyze_index` | Done |
 | P3 | events, outcomes, the history | Every replay day equals the vendored code called directly on data up to that day. Differences from IBD's published dates are only reported | Done |
-| R | Research phase (section 3.6), including the depth comparison of section 3.5 | Section 3.6's conditions | Done |
+| R | Research phase (section 3.6), including the depth comparison of section 3.5 | Section 3.6's conditions | Done; recomputed with the 58108806 skills on 2026-11-29 (section 3.8) |
 | P4 | CSVs, validation, publish.py | Validation tests with corrupted data all fail, including the previous-version difference | Done |
 | P5 | Japanese and English site | All pages render in both languages and the wording keys match | Done |
-| R2 | Research phase R2 (section 3.7), after P5. Not the same as risk R2 | Section 3.7's conditions | Done |
+| R2 | Research phase R2 (section 3.7), after P5. Not the same as risk R2 | Section 3.7's conditions | Done; recomputed on 2026-11-29 (section 3.8) |
 | P6 | Daily run and `build/current` replacement | Manual and scheduled runs move `build/current`; a failed validation keeps the previous version | Done; the public update runs on GitHub Actions (section 5.2) |
 | P7 | Statistics page, depth comparison, llms.txt | Statistics counts equal the CSVs; the 3% setting equals the default P3 replay exactly; per-depth loads do not affect each other's constants | Partly: the research site has the statistics and llms.txt; the public dashboard has neither the `/data/` CSVs nor llms.txt |
 | P8 | Announcement | Links from the claude-trading-skills guide page and README | Not started |

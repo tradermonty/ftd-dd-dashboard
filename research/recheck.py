@@ -360,14 +360,17 @@ def check_results(
     """The run's replay, event, outcome and research files must equal a full recomputation.
 
     `fresh`: a directory that already holds the recomputation (tests compute it once); without
-    it the computation is run here, in a temporary directory (about 20 to 30 seconds). It is
+    it the computation is run here, in a temporary directory (about 15 minutes with one
+    worker process since the 500-bar replay). It is
     deterministic, so nothing but the generation timestamps may differ. The FRED file used is
     the run's own copy (research/fred_DFF.csv); its hash is part of overlay_selected.json."""
     name = "results_recomputed"
     run = Path(run)
     problems: list[str] = []
     try:
-        problems += contamination.verify(run / "data" / "daily_status.csv")
+        # the ref the run itself was built with (the gate also requires it to equal VENDOR.lock)
+        ref = json.loads((run / "data" / "summary.json").read_text())["vendor_ref"]
+        problems += contamination.verify(run / "data" / "daily_status.csv", ref)
         if fresh is None:
             with tempfile.TemporaryDirectory(prefix="ftd-dd-recheck-") as tmp:
                 regenerate(histories, issues or [], run / "research" / "fred_DFF.csv", Path(tmp))

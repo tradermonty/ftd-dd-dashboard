@@ -20,16 +20,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 # source path in claude-trading-skills -> path under vendor/
+FTD_SRC = "skills/ftd-detector/scripts"
+DD_SRC = "skills/ibd-distribution-day-monitor"
+FTD_FILES = (
+    "_market_calendar.py",
+    "_price_bars.py",
+    "ftd_lifecycle.py",
+    "post_ftd_monitor.py",
+    "rally_tracker.py",
+)
+DD_FILES = (
+    "_fmp_compat.py",
+    "_market_calendar.py",
+    "data_loader.py",
+    "distribution_day_tracker.py",
+    "exposure_policy.py",
+    "fmp_client.py",
+    "history_utils.py",
+    "ibd_monitor.py",
+    "math_utils.py",
+    "models.py",
+    "report_generator.py",
+    "risk_classifier.py",
+)
 FILE_MAP: dict[str, str] = {
-    "skills/ftd-detector/scripts/rally_tracker.py": "ftd_detector/rally_tracker.py",
-    "skills/ftd-detector/scripts/post_ftd_monitor.py": "ftd_detector/post_ftd_monitor.py",
-    "skills/ibd-distribution-day-monitor/scripts/distribution_day_tracker.py": (
-        "ibd_dd/distribution_day_tracker.py"
-    ),
-    "skills/ibd-distribution-day-monitor/scripts/models.py": "ibd_dd/models.py",
-    "skills/ibd-distribution-day-monitor/scripts/history_utils.py": "ibd_dd/history_utils.py",
-    "skills/ibd-distribution-day-monitor/scripts/risk_classifier.py": "ibd_dd/risk_classifier.py",
-    "skills/ibd-distribution-day-monitor/scripts/math_utils.py": "ibd_dd/math_utils.py",
+    **{f"{FTD_SRC}/{f}": f"ftd_detector/{f}" for f in FTD_FILES},
+    **{f"{DD_SRC}/scripts/{f}": f"ibd_dd/scripts/{f}" for f in DD_FILES},
+    # ibd_monitor.load_config(None) reads ../config/default.yaml next to its scripts/
+    f"{DD_SRC}/config/default.yaml": "ibd_dd/config/default.yaml",
 }
 
 

@@ -12,6 +12,7 @@ import re
 import pytest
 
 from research import contamination, overlay, pipeline, split
+from tests.conftest import vendored_ref
 from tests.test_rereview import copy_run, overlay_json, selected_json, text_of  # noqa: F401
 from tests.test_research_selection import _subset, _synthetic
 from tests.test_site import built, read, real_run  # noqa: F401
@@ -154,7 +155,8 @@ def test_selected_json_records_the_frozen_end_the_forward_record_and_the_contami
     assert cd["figures"]["p_drawdown_60d"]["^GSPC"] == {"NORMAL": 0.12, "SEVERE": 0.197}
     assert cd["figures"]["p_drawdown_60d"]["^IXIC"] == {"NORMAL": 0.264, "SEVERE": 0.235}
     assert "test_period_contamination" in overlay_json(built)  # R2's own is still there
-    assert contamination.verify(built / "data" / "daily_status.csv") == []
+    ref = vendored_ref()
+    assert contamination.verify(built / "data" / "daily_status.csv", ref) == []
 
 
 @pytest.mark.parametrize("lang", layout.LANGS)
@@ -218,9 +220,10 @@ def test_ftd_trade_bullets_state_dropped_events_and_the_overlap(built):  # noqa:
             # every event is a trade, was dropped, or was skipped
             assert t["n_events"] == t["n_trades"] + dropped + t["n_skipped_invalidated_at_entry"]
             assert ov["n"] == t["n_events"]  # the overlap counts the same events
-    # the real data: one Nasdaq event has no complete 60-session window (63 events, 62 trades)
+    # the real data: one Nasdaq event has no complete 60-session window (36 events, 35 trades
+    # with the 58108806 skills; 63 and 62 before)
     nas = kf["a"]["^IXIC"]["test"]
-    assert (nas["n_events"], nas["n_trades"], nas["n_dropped_incomplete_window"]) == (63, 62, 1)
+    assert (nas["n_events"], nas["n_trades"], nas["n_dropped_incomplete_window"]) == (36, 35, 1)
 
 
 # ---------------------------------------------------------------- avg_exposure rename and compat

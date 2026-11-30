@@ -24,6 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
 DEFAULT_CHECKOUT = Path.home() / "PycharmProjects" / "claude-trading-skills"
 
+# The research runs its FTD replays in worker processes; several test modules run the full
+# pipeline on real data, and a pool per run exhausted memory (2026-11-29). Tests run them
+# in-process; the results are the same.
+os.environ.setdefault("FTD_DD_WORKERS", "1")
+
 
 def vendored_ref() -> str:
     return json.loads((ROOT / "vendor" / "VENDOR.lock").read_text())["ref"]
@@ -47,6 +52,15 @@ def isolated_imports(tree: Path):
             f = getattr(sys.modules[name], "__file__", None)
             if f and str(f).startswith(str(tree)):
                 del sys.modules[name]
+
+
+def _cache_calendar() -> None:
+    """Serve the original skill's exchange-calendar lookups from memory, as the engine
+    does (engine.calendar_cache): the decision logic is untouched, and without it every
+    500-bar replay asks the calendar about each bar (about 0.1 s each)."""
+    from engine import calendar_cache
+
+    calendar_cache.install(sys.modules["_market_calendar"])
 
 
 @pytest.fixture(scope="session")
@@ -83,6 +97,7 @@ def original_skills(tmp_path_factory) -> SimpleNamespace:
             import post_ftd_monitor
             import rally_tracker
 
+            _cache_calendar()
             ns.rally_tracker, ns.post_ftd_monitor = rally_tracker, post_ftd_monitor
     except ImportError as exc:
         pytest.skip(f"cannot import original ftd modules: {exc}")
@@ -92,6 +107,7 @@ def original_skills(tmp_path_factory) -> SimpleNamespace:
             sys.path.insert(0, str(dd_dir))
             import ibd_monitor
 
+            _cache_calendar()
             ns.ibd_monitor = ibd_monitor
     except ImportError as exc:
         pytest.skip(f"cannot import original ibd_monitor (missing dependency?): {exc}")

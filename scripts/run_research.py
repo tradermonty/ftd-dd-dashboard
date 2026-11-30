@@ -146,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     def log(msg: str) -> None:
         print(f"[{time.time() - t0:6.1f}s] {msg}", flush=True)
 
+    pipeline.require_history(histories)
     run(histories, args.out_dir, log=log, dff_network=args.refresh_fred)
     log(f"done -> {args.out_dir} (test period ends {TEST_END})")
     return 0

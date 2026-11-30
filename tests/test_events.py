@@ -32,7 +32,8 @@ def rich_events(rich):
 
 def _direct_state(h, i):
     mods = loader.load_ftd_modules()
-    sp80, nq80 = h[SP][i - 79 : i + 1], h[NQ][i - 79 : i + 1]
+    lo = max(0, i - replay.FTD_WINDOW + 1)
+    sp80, nq80 = h[SP][lo : i + 1], h[NQ][lo : i + 1]
     state = mods.rally_tracker.get_market_state(list(reversed(sp80)), list(reversed(nq80)))
     return mods.post_ftd_monitor.assess_post_ftd_health(state, sp80, nq80)
 
@@ -106,7 +107,9 @@ def test_invalidation_fields_equal_direct_check(rich, rich_events):
         chrono = h[e["index"]]
         fi = dates.index(e["ftd_date"])
         bounded = chrono[: fi + 61]  # 60 sessions after the FTD
-        r = post.check_ftd_invalidation(bounded, fi)
+        det = _direct_state(h, dates.index(e["detected_on"]))[KEY[e["index"]]]
+        rally_low = det["rally_attempt"]["reference_low"]
+        r = post.check_ftd_invalidation(bounded, fi, rally_low)
         if r["invalidated"]:
             assert e["invalidated_within_60"] is True
             assert e["invalidation_date"] == r["invalidation_date"]
@@ -118,7 +121,7 @@ def test_invalidation_fields_equal_direct_check(rich, rich_events):
         else:  # fewer than 60 future sessions and not yet invalidated: undetermined
             assert e["invalidated_within_60"] is None
         # an invalidation later than 60 sessions must not leak into the event
-        full = post.check_ftd_invalidation(chrono, fi)
+        full = post.check_ftd_invalidation(chrono, fi, rally_low)
         if full["invalidated"] and dates.index(full["invalidation_date"]) - fi > 60:
             assert e["invalidated_within_60"] is False
     assert n_inv > 0

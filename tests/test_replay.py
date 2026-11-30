@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import csv
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -20,9 +21,10 @@ def _hist(bars, seg):
 
 
 def _direct_ftd(mods, sp_chrono, nq_chrono, i):
-    """Independent re-implementation of the 80-bar production call sequence."""
-    sp80 = sp_chrono[i - 79 : i + 1]
-    nq80 = nq_chrono[i - 79 : i + 1]
+    """Independent re-implementation of the 500-bar production call sequence."""
+    lo = max(0, i - 499)
+    sp80 = sp_chrono[lo : i + 1]
+    nq80 = nq_chrono[lo : i + 1]
     state = mods.rally_tracker.get_market_state(list(reversed(sp80)), list(reversed(nq80)))
     return mods.post_ftd_monitor.assess_post_ftd_health(state, sp80, nq80)
 
@@ -91,7 +93,8 @@ def test_replay_equals_original_skill_modules(bars, original_skills, seg):
     ftd_seen = 0
     for i in range(MIN_I, len(h[SP])):
         d = h[SP][i]["date"]
-        sp80, nq80 = h[SP][i - 79 : i + 1], h[NQ][i - 79 : i + 1]
+        lo = max(0, i - replay.FTD_WINDOW + 1)
+        sp80, nq80 = h[SP][lo : i + 1], h[NQ][lo : i + 1]
         state = orig.rally_tracker.get_market_state(list(reversed(sp80)), list(reversed(nq80)))
         state = orig.post_ftd_monitor.assess_post_ftd_health(state, sp80, nq80)
         # whole-structure equality with the vendored pipeline, not just selected fields
@@ -193,16 +196,16 @@ def test_window_sizes_and_ordering(bars):
             wraps=mods.post_ftd_monitor.assess_post_ftd_health,
         ) as aph,
         mock.patch.object(
-            dd.tracker, "detect_distribution_days", wraps=dd.tracker.detect_distribution_days
+            dd.monitor, "detect_distribution_days", wraps=dd.monitor.detect_distribution_days
         ) as ddd,
     ):
         replay.replay(h, start=h[SP][i]["date"])
     t = h[SP][i]["date"]
     sp_new, nq_new = gms.call_args.args
-    assert len(sp_new) == len(nq_new) == 80
+    assert len(sp_new) == len(nq_new) == min(replay.FTD_WINDOW, i + 1)
     assert sp_new[0]["date"] == t and sp_new[0]["date"] > sp_new[1]["date"]  # newest first
     _, sp_chrono, nq_chrono = aph.call_args.args
-    assert len(sp_chrono) == len(nq_chrono) == 80
+    assert len(sp_chrono) == len(nq_chrono) == min(replay.FTD_WINDOW, i + 1)
     assert sp_chrono[-1]["date"] == t and sp_chrono[0]["date"] < sp_chrono[1]["date"]
     assert ddd.call_count == 2
     for call in ddd.call_args_list:
@@ -241,12 +244,53 @@ def test_window_constants_equal_original_skills(original_skills):
     import re
 
     ftd_src = (original_skills.ftd_dir / "ftd_detector.py").read_text()
-    days = re.findall(r"get_historical_prices\(\s*[^,]+,\s*days=(\d+)\s*\)", ftd_src)
-    assert len(days) == 2, days  # S&P 500 and the NASDAQ proxy
-    assert {int(d) for d in days} == {replay.FTD_WINDOW}
+    days = re.findall(r"get_historical_prices\(\s*[^,]+,\s*days=(\w+)\s*\)", ftd_src)
+    assert days == ["FETCH_SESSIONS"] * 2, days  # S&P 500 and the NASDAQ proxy
+    fetch = re.search(r"^FETCH_SESSIONS = (\d+)$", ftd_src, re.M)
+    assert fetch and int(fetch.group(1)) == replay.FTD_WINDOW
 
     cfg = yaml.safe_load((original_skills.dd_dir.parent / "config" / "default.yaml").read_text())
     ibd_src = (original_skills.dd_dir / "ibd_monitor.py").read_text()
     assert 'config.get("lookback_days", 80)' in ibd_src
     assert re.search(r"fetch_ohlcv\(client, symbol, days=lookback \+ 5\)", ibd_src)
     assert cfg["lookback_days"] + 5 == replay.DD_WINDOW
+
+
+def _flat(n: int, start_day: int = 0) -> list[dict]:
+    return [{"date": f"d{start_day + i:05d}"} for i in range(n)]
+
+
+def test_require_full_window_fires_below_and_passes_at_the_window():
+    start = "d00499"  # the 500th bar
+    ok = {replay.SP500: _flat(600), replay.NASDAQ: _flat(600)}
+    replay.require_full_window(ok, start)
+    short = {replay.SP500: _flat(600, 1), replay.NASDAQ: _flat(600, 1)}  # 499 bars up to start
+    with pytest.raises(ValueError, match="499 bars"):
+        replay.require_full_window(short, start)
+    with pytest.raises(ValueError, match="needed"):
+        replay.require_full_window(ok, start, need=501)
+    replay.require_full_window({replay.SP500: _flat(10)}, "d99999")  # nothing replayed
+
+
+def test_research_needs_its_percentile_lookback_before_the_design_start():
+    from research import pipeline, variants
+
+    assert pipeline.HISTORY_BARS_NEEDED == variants.PCTL_LOOKBACK + replay.DD_WINDOW
+    assert pipeline.HISTORY_BARS_NEEDED >= replay.FTD_WINDOW
+
+
+def test_every_script_checks_the_window_before_replaying():
+    root = Path(__file__).resolve().parents[1]
+    for name, guard, then in (
+        ("scripts/build_events.py", "replay.require_full_window(histories)", "build_all("),
+        ("scripts/run_replay.py", "replay.require_full_window(histories)", "replay.replay("),
+        ("scripts/run_research.py", "pipeline.require_history(histories)", "run(histories"),
+        ("scripts/publish.py", "research_pipeline.require_history(histories)", "build_all("),
+        ("scripts/publish.py", "replay.require_full_window(histories)", "build_all("),
+    ):
+        src = (root / name).read_text()
+        assert guard in src, (name, guard)
+        assert then in src[src.index(guard) :], (name, guard)  # the replay call follows
+    pages = (root / "pages/replay.py").read_text()
+    assert "if first + 1 < WINDOW" in pages
+    assert pages.index("if first + 1 < WINDOW") < pages.index("rt.get_market_state(")

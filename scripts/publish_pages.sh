@@ -3,7 +3,7 @@
 # .github/workflows/daily-pages.yml; on the Mac: launchd/com.ftd-dd-dashboard.pages.plist).
 #
 #   1. scripts/run_daily.sh: fetch FMP, rebuild, validate; build/current moves only on PASS
-#   2. pages/replay.py: judge every session since 2000 with pages/skill and pages/skill_dd
+#   2. pages/replay.py: judge every session since 2000 with the skills in vendor/
 #   3. pages/build_data.py: mock_data.js (top page) and history_data.js (look-back page)
 #   4. pages/check.py: open all 4 pages at phone width; any script error stops the push
 #   5. replace the gh-pages tree and push as tradermonty
@@ -44,6 +44,10 @@ run() {
     cp "$OUT/mock_data.js" "$OUT/history_data.js" "$WT"/
     touch "$WT/.nojekyll"
     "$PWPY" pages/check.py "$WT" "$AS_OF" || { echo "page check failed; not pushed"; return 1; }
+    if [ "${PAGES_DRY_RUN:-0}" = "1" ]; then
+        echo "dry run: built and checked, not pushed"
+        return 0
+    fi
 
     git -C "$WT" add -A
     if git -C "$WT" diff --cached --quiet; then

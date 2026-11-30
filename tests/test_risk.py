@@ -83,7 +83,7 @@ def test_replay_columns_append_only():
         "swing_low_date",
         "combined_state",
     ]
-    assert replay.COLUMNS[14:] == ["risk_level", "market_below_ma"]
+    assert replay.COLUMNS[14:] == ["risk_level", "market_below_ma", "market_status"]
 
 
 def test_thresholds_equal_default_yaml(original_skills):

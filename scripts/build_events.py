@@ -113,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     histories = {}
     for sym in fetch.DEFAULT_SYMBOLS:
         histories[sym] = fetch.fetch_index(sym, end=end, use_cache=args.use_cache).rows
+    replay.require_full_window(histories)
     summary = build_all(histories, args.out_dir)
     print(f"done in {time.time() - t0:.1f}s -> {args.out_dir}")
     print(json.dumps(summary["counts"]))

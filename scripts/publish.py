@@ -36,8 +36,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from engine import fetch, retention  # noqa: E402
+from engine import fetch, replay, retention  # noqa: E402
 from research import freeze as freeze_mod  # noqa: E402
+from research import pipeline as research_pipeline  # noqa: E402
 from research import recheck  # noqa: E402
 from webgen import dictionary, validate  # noqa: E402
 
@@ -86,6 +87,8 @@ def generate(
         histories[sym] = res.rows
         issues.extend(res.issues)
         log(f"[{time.time() - t0:6.1f}s] fetched {sym}: {len(res.rows)} bars")
+    replay.require_full_window(histories)
+    research_pipeline.require_history(histories)
     build_events.build_all(histories, run_dir / "data", issues)
     log(f"[{time.time() - t0:6.1f}s] replay / events / outcomes done")
     (run_dir / "data" / "data_dictionary.md").write_text(

@@ -17,7 +17,7 @@ import sync_vendor  # noqa: E402
 
 from engine import loader  # noqa: E402
 
-PINNED_REF = "a1d65fd4500051e267863a7d2229cf66d5f5fed5"
+PINNED_REF = "58108806bb46b39cc6ea1995d975bc97681eaa2f"
 
 
 def _sha(p: Path) -> str:
@@ -27,7 +27,7 @@ def _sha(p: Path) -> str:
 def test_lock_hashes_match_files():
     lock = json.loads((ROOT / "vendor" / "VENDOR.lock").read_text())
     assert lock["ref"] == PINNED_REF
-    assert len(lock["files"]) == 7
+    assert len(lock["files"]) == 18
     for entry in lock["files"]:
         path = ROOT / entry["dest"]
         assert path.exists(), entry["dest"]
@@ -41,8 +41,8 @@ def test_no_unlisted_files_in_vendor():
     listed = {e["dest"] for e in lock["files"]}
     actual = {
         str(p.relative_to(ROOT))
-        for p in (ROOT / "vendor").rglob("*.py")
-        if "__pycache__" not in p.parts
+        for p in (ROOT / "vendor").rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts and p.name != "VENDOR.lock"
     }
     assert actual == listed
 
@@ -77,6 +77,22 @@ def test_sync_vendor_copies_via_git_show(tmp_path):
     assert (dest / "vendor" / "VENDOR.lock").exists()
 
 
+def test_market_calendar_is_shared_and_identical():
+    ftd = loader.load_ftd_modules()
+    dd = loader.load_dd_modules()
+    a = ROOT / "vendor/ftd_detector/_market_calendar.py"
+    b = ROOT / "vendor/ibd_dd/scripts/_market_calendar.py"
+    assert a.read_bytes() == b.read_bytes()
+    assert ftd.market_calendar is loader.market_calendar()
+    assert dd.tracker.previous_full_session_index is ftd.market_calendar.previous_full_session_index
+
+
+def test_ftd_environment_overrides_are_refused(monkeypatch):
+    monkeypatch.setenv("FTD_RESUME_NEW_HIGH", "52w")
+    with pytest.raises(RuntimeError, match="FTD_RESUME_NEW_HIGH"):
+        loader.load_rally_tracker(min_correction_pct=5.0)
+
+
 def test_both_skills_load_in_one_process():
     ftd = loader.load_ftd_modules()
     dd = loader.load_dd_modules()
@@ -99,10 +115,13 @@ dd = loader.load_dd_modules()  # the @cache is empty in this fresh process: real
 restored = sys.modules.get("models") is fake
 del sys.modules["models"]
 bare = ["models", "distribution_day_tracker", "rally_tracker", "post_ftd_monitor",
-        "risk_classifier", "math_utils", "history_utils"]
+        "risk_classifier", "math_utils", "history_utils", "_market_calendar",
+        "_price_bars", "ftd_lifecycle", "ibd_monitor", "data_loader", "fmp_client",
+        "_fmp_compat", "exposure_policy", "report_generator"]
 print(json.dumps({
     "restored": restored,
     "leaked": [n for n in bare if n in sys.modules],
+    "path_kept": not any("vendor" in p for p in sys.path),
     "loaded": hasattr(dd.tracker, "detect_distribution_days")
     and hasattr(ftd.rally_tracker, "get_market_state"),
 }))
@@ -121,6 +140,7 @@ def test_loading_leaks_no_bare_module_names_fresh_process(tmp_path):
     assert out["loaded"] is True
     assert out["restored"] is True  # pre-existing sys.modules["models"] is put back
     assert out["leaked"] == []
+    assert out["path_kept"] is True  # ibd_monitor's sys.path.insert is undone
 
 
 def test_dd_tracker_uses_vendored_models_class():
@@ -177,3 +197,52 @@ def test_loader_does_not_modify_vendor_files():
 def test_invalid_override_rejected(bad):
     with pytest.raises((ValueError, TypeError)):
         loader.load_rally_tracker(min_correction_pct=bad)
+
+
+def test_calendar_shortcut_equals_an_uncached_copy_of_the_skill_calendar():
+    """The cached calendar against a fresh, uncached load of the vendored module: every early
+    close 1995-2026, the session after it, and out-of-span, venue and type fallbacks."""
+    import dataclasses
+    import importlib.util
+    from datetime import date, datetime, timedelta
+
+    from engine import calendar_cache
+
+    path = ROOT / "vendor" / "ftd_detector" / "_market_calendar.py"
+    spec = importlib.util.spec_from_file_location("_uncached_market_calendar", path)
+    raw = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = raw  # its dataclasses look the module up while it loads
+    try:
+        spec.loader.exec_module(raw)
+    finally:
+        del sys.modules[spec.name]
+    assert not getattr(raw, "_ftd_dd_cached", False)
+    cached = loader.market_calendar()
+    assert cached._ftd_dd_cached
+
+    def _fields(s):  # Session classes of two module loads are distinct types
+        return None if s is None else dataclasses.astuple(s)
+
+    days = []
+    for d in sorted(x for x in calendar_cache.early_closes() if x.year <= 2026):
+        days += [d, d + timedelta(days=1), d + timedelta(days=3)]
+    assert len(days) > 150
+    for d in days:
+        assert cached.is_early_close("XNYS", d) == raw.is_early_close("XNYS", d), d
+        assert _fields(cached.session_for_date("XNYS", d)) == _fields(
+            raw.session_for_date("XNYS", d)
+        ), d
+    # outside the cached span, the answer is the skill's own
+    for d in (date(1990, 7, 3), date(2040, 11, 23)):
+        assert _fields(cached.session_for_date("XNYS", d)) == _fields(
+            raw.session_for_date("XNYS", d)
+        )
+    # other venues and argument types reach the skill unchanged (its errors included)
+    for venue, value in (("NYSE", date(2026, 11, 27)), ("XNYS", datetime(2026, 11, 27, 12))):
+        outcomes = []
+        for mod in (cached, raw):
+            try:
+                outcomes.append(("ok", mod.is_early_close(venue, value)))
+            except Exception as exc:  # noqa: BLE001 - compare the skill's own error
+                outcomes.append(("err", type(exc).__name__))
+        assert outcomes[0] == outcomes[1], (venue, value, outcomes)

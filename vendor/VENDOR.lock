@@ -1,41 +1,96 @@
 {
   "files": [
     {
-      "dest": "vendor/ftd_detector/rally_tracker.py",
-      "sha256": "593aa681b28b259669a06a40179b967fbfd0e4889a939d8d3af778f7627f49b6",
-      "source": "skills/ftd-detector/scripts/rally_tracker.py"
+      "dest": "vendor/ftd_detector/_market_calendar.py",
+      "sha256": "766c86dc5bbb56b8a9a7467e39aa8cc45e26e1364ba25a8d65e4053ee8813274",
+      "source": "skills/ftd-detector/scripts/_market_calendar.py"
+    },
+    {
+      "dest": "vendor/ftd_detector/_price_bars.py",
+      "sha256": "311bab8b5067edd93e4e396a06802e33a2ce593f4e5afd6e391e727695d3c46e",
+      "source": "skills/ftd-detector/scripts/_price_bars.py"
+    },
+    {
+      "dest": "vendor/ftd_detector/ftd_lifecycle.py",
+      "sha256": "e8254c0004042e384b7a70992273da6e5a6f11ae5643126d893f3e83fa512965",
+      "source": "skills/ftd-detector/scripts/ftd_lifecycle.py"
     },
     {
       "dest": "vendor/ftd_detector/post_ftd_monitor.py",
-      "sha256": "fe5979de2b691087178a4efe4af4790c2c55b32ead540e823b20870e3560cd5b",
+      "sha256": "138f469d04c73ae154e3258a26da6d9af0e846758a48037799205cb9926ebee3",
       "source": "skills/ftd-detector/scripts/post_ftd_monitor.py"
     },
     {
-      "dest": "vendor/ibd_dd/distribution_day_tracker.py",
-      "sha256": "e5657e34da3942cfcd4b0ddf026665dd8dc780ac9b35135edcdc6d2ddc8080aa",
+      "dest": "vendor/ftd_detector/rally_tracker.py",
+      "sha256": "7d4e86836437a506c3b4806341b663bb1a873d8f99cb78b2d4d66b30d46e21a8",
+      "source": "skills/ftd-detector/scripts/rally_tracker.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/_fmp_compat.py",
+      "sha256": "c549cf54f9a620577b01af2707aa5832543586616c975cf08265966a677f5b67",
+      "source": "skills/ibd-distribution-day-monitor/scripts/_fmp_compat.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/_market_calendar.py",
+      "sha256": "766c86dc5bbb56b8a9a7467e39aa8cc45e26e1364ba25a8d65e4053ee8813274",
+      "source": "skills/ibd-distribution-day-monitor/scripts/_market_calendar.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/data_loader.py",
+      "sha256": "bd5a2a9b04826e3b3702190daa9b5e3d634c896a1b69013bdb282d57f6aa23ed",
+      "source": "skills/ibd-distribution-day-monitor/scripts/data_loader.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/distribution_day_tracker.py",
+      "sha256": "ecc077cc8a1751540fbd59f1ab50732a8dccfeb60a421b2d6cd20a79ac64cb57",
       "source": "skills/ibd-distribution-day-monitor/scripts/distribution_day_tracker.py"
     },
     {
-      "dest": "vendor/ibd_dd/models.py",
-      "sha256": "5f3e810fb0ac8af2413cdac262d15e6701ce3c2f38289608738d1d2780099075",
-      "source": "skills/ibd-distribution-day-monitor/scripts/models.py"
+      "dest": "vendor/ibd_dd/scripts/exposure_policy.py",
+      "sha256": "2184b463ee6e58c0f19e49f4e4a8f952a329989f321c7a473f64ae11b80269fc",
+      "source": "skills/ibd-distribution-day-monitor/scripts/exposure_policy.py"
     },
     {
-      "dest": "vendor/ibd_dd/history_utils.py",
+      "dest": "vendor/ibd_dd/scripts/fmp_client.py",
+      "sha256": "25f4bd0b2aba68619acd3b81ac48456182d5a30d367774ea85cc1eed61f18a59",
+      "source": "skills/ibd-distribution-day-monitor/scripts/fmp_client.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/history_utils.py",
       "sha256": "840789dec968d921b033cb461597f0c62fd5d3d4e92796af7b2b472388c36dfe",
       "source": "skills/ibd-distribution-day-monitor/scripts/history_utils.py"
     },
     {
-      "dest": "vendor/ibd_dd/risk_classifier.py",
+      "dest": "vendor/ibd_dd/scripts/ibd_monitor.py",
+      "sha256": "c2f6909c36ed1acc2ffa19b7f0603b41a9da428ad40da8c35ff3ff9093f9b051",
+      "source": "skills/ibd-distribution-day-monitor/scripts/ibd_monitor.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/math_utils.py",
+      "sha256": "386ef2784f6dbbaa358bd905640fa129b69e25edb5969c0a64a6f2b2c8d029a1",
+      "source": "skills/ibd-distribution-day-monitor/scripts/math_utils.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/models.py",
+      "sha256": "0b2aed07d3037129b03cec0dddb7d59d4bfc9407770601a1fc73d58baf478434",
+      "source": "skills/ibd-distribution-day-monitor/scripts/models.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/report_generator.py",
+      "sha256": "8ad518835ec272d31482a80ec5b6531d51d706a1fc4d02ef204ed098814f6a75",
+      "source": "skills/ibd-distribution-day-monitor/scripts/report_generator.py"
+    },
+    {
+      "dest": "vendor/ibd_dd/scripts/risk_classifier.py",
       "sha256": "c6c3b83bd6aa1cdc715a2f524e9f8b06fc99a92e527f2d310bbd0566a10af812",
       "source": "skills/ibd-distribution-day-monitor/scripts/risk_classifier.py"
     },
     {
-      "dest": "vendor/ibd_dd/math_utils.py",
-      "sha256": "386ef2784f6dbbaa358bd905640fa129b69e25edb5969c0a64a6f2b2c8d029a1",
-      "source": "skills/ibd-distribution-day-monitor/scripts/math_utils.py"
+      "dest": "vendor/ibd_dd/config/default.yaml",
+      "sha256": "d7b59d38caeec7f9bb312862c523081a1f5909805c06288ebd0ace86a5262098",
+      "source": "skills/ibd-distribution-day-monitor/config/default.yaml"
     }
   ],
-  "ref": "a1d65fd4500051e267863a7d2229cf66d5f5fed5",
+  "ref": "58108806bb46b39cc6ea1995d975bc97681eaa2f",
   "source_repo": "git@github.com-tradermonty:tradermonty/claude-trading-skills.git"
 }

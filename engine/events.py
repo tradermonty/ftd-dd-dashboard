@@ -9,8 +9,9 @@ All functions take the rows produced by `replay.replay(..., keep_raw=True)`.
 - Percent columns (`*_pct`) are in percent units (1.5 = 1.5%). `gain_pct` is the vendored
   value; the others are converted from fractions for consistency.
 - Invalidation of an FTD is NOT read off state changes. It is computed with the vendored
-  `check_ftd_invalidation` on the chronological history sliced to ftd_idx + 60 sessions, so
-  the answer is bounded to "within 60 sessions".
+  `check_ftd_invalidation` (an intraday low below the rally's frozen reference low) on the
+  chronological history sliced to ftd_idx + 60 sessions, so the answer is bounded to
+  "within 60 sessions". The reference low is the one the skill reported on detected_on.
 """
 
 from __future__ import annotations
@@ -89,8 +90,10 @@ def ftd_events(
             ftd = r["_ftd"]
             fi = pos[fd]
             bounded = chrono[: fi + INVALIDATION_HORIZON + 1]
-            chk = post.check_ftd_invalidation(bounded, fi)
-            if chk["invalidated"]:
+            chk = post.check_ftd_invalidation(bounded, fi, r.get("_rally_low"))
+            if chk["invalidated"] is None:
+                within, inv_date = None, None  # the skill could not judge (data gap)
+            elif chk["invalidated"]:
                 within, inv_date = True, chk["invalidation_date"]
             elif len(chrono) - 1 - fi >= INVALIDATION_HORIZON:
                 within, inv_date = False, None
